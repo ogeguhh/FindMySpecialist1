@@ -28,9 +28,17 @@ class JsonUserRepository {
   readAll() {
     if (!fs.existsSync(this.file)) return [];
     try {
-      return JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      const users = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+
+      if (!Array.isArray(users)) {
+        throw new Error('Invalid account storage format.');
+      }
+
+      return users;
     } catch {
-      return [];
+      const error = new Error('Account storage could not be read.');
+      error.code = 'ACCOUNT_STORAGE_ERROR';
+      throw error;
     }
   }
 
@@ -63,7 +71,21 @@ class JsonUserRepository {
       users[index] = record;
     }
 
-    fs.writeFileSync(this.file, JSON.stringify(users, null, 2));
+    const temporaryFile = `${this.file}.${require('node:crypto').randomUUID()}.tmp`;
+
+    try {
+      fs.writeFileSync(
+        temporaryFile,
+        JSON.stringify(users, null, 2),
+        { mode: 0o600, flag: 'wx' }
+      );
+
+      fs.renameSync(temporaryFile, this.file);
+    } finally {
+      if (fs.existsSync(temporaryFile)) {
+        fs.unlinkSync(temporaryFile);
+      }
+    }
     return new User(record);
   }
 }

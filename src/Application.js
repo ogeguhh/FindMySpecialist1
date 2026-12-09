@@ -33,8 +33,14 @@ class Application {
     // Sessions live in a signed cookie instead of server memory, so they keep
     // working across restarts and across Vercel's serverless instances.
     const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
-    if (isProduction && !process.env.SESSION_SECRET) {
-      console.warn('SESSION_SECRET is not set; using an insecure development secret.');
+    if (isProduction && (
+      !process.env.SESSION_SECRET ||
+      process.env.SESSION_SECRET.trim().length < 32 ||
+      process.env.SESSION_SECRET === 'development-only-change-this-secret'
+    )) {
+      throw new Error(
+        'Production requires a strong SESSION_SECRET of at least 32 characters.'
+      );
     }
     app.set('trust proxy', 1);
     app.use(cookieSession({

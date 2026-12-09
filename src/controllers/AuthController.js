@@ -75,13 +75,12 @@ class AuthController {
       return res.status(401).json({ message: 'Log in to save preferences.' });
     }
 
-    const { zip = '', insurerId = '', planId = '' } = req.body || {};
+    const { insurerId = '', planId = '' } = req.body || {};
     const selection = validateSelection(String(insurerId).trim(), String(planId).trim());
     if (!selection.valid) return res.status(400).json({ message: selection.message });
 
     try {
       const preferences = await this.service.savePreferences(req.session.userId, {
-        zip: String(zip).trim(),
         insurerId: String(insurerId).trim(),
         planId: String(planId).trim()
       });

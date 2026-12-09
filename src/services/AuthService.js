@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const User = require('../models/User');
 
-const ALLOWED_PREFERENCES = new Set(['zip', 'insurerId', 'planId']);
+const ALLOWED_PREFERENCES = new Set(['insurerId', 'planId']);
 
 class AuthService {
   constructor(repo) {

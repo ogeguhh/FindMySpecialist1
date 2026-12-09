@@ -496,3 +496,133 @@ test('unavailable account storage returns 503 while guest access works', async (
     repository: new UnavailableUserRepository()
   });
 });
+
+// Production session security
+test('production rejects missing or weak session secrets', () => {
+  const { spawnSync } = require('node:child_process');
+
+  for (const secret of [
+    '',
+    'weak-secret',
+    'development-only-change-this-secret'
+  ]) {
+    const result = spawnSync(
+      process.execPath,
+      ['-e', "new (require('./src/Application'))()"],
+      {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          NODE_ENV: 'production',
+          SESSION_SECRET: secret
+        },
+        encoding: 'utf8'
+      }
+    );
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Production requires a strong SESSION_SECRET/);
+  }
+});
+
+// Corrupted account storage must not be silently overwritten
+test('corrupted account storage returns 503 without losing data', async () => {
+  await withApp(async ({ request, file }) => {
+    const corrupted = '{"invalid JSON';
+
+    fs.writeFileSync(file, corrupted);
+
+    const result = await request(
+      '/api/auth/register', 'POST', credentials
+    );
+
+    assert.equal(result.status, 503);
+    assert.equal(fs.readFileSync(file, 'utf8'), corrupted);
+  });
+});
+
+test('invalid account storage structure is rejected', async () => {
+  await withApp(async ({ request, file }) => {
+    fs.writeFileSync(file, '{"users":[]}');
+
+    const result = await request(
+      '/api/auth/register', 'POST', credentials
+    );
+
+    assert.equal(result.status, 503);
+    assert.equal(fs.readFileSync(file, 'utf8'), '{"users":[]}');
+  });
+});
+
+// Account file protection
+test('account writes leave no temporary files behind', async () => {
+  await withApp(async ({ request, file }) => {
+    await registerAndLogin(request);
+
+    const files = fs.readdirSync(path.dirname(file));
+
+    assert.deepEqual(files, ['users.json']);
+  });
+});
+
+test('account storage uses owner-only file permissions', async () => {
+  await withApp(async ({ request, file }) => {
+    await registerAndLogin(request);
+
+    const permissions = fs.statSync(file).mode & 0o777;
+
+    assert.equal(permissions, 0o600);
+  });
+});
+
+// Account privacy
+test('saving preferences does not persist patient location or symptoms', async () => {
+  await withApp(async ({ request, file }) => {
+    await registerAndLogin(request);
+
+    const result = await request(
+      '/api/auth/preferences', 'POST', {
+        insurerId: 'healthpartners',
+        planId: '',
+        zip: '55401',
+        city: 'Minneapolis',
+        state: 'MN',
+        age: 25,
+        symptoms: ['Acne']
+      }
+    );
+
+    assert.equal(result.status, 200);
+
+    const users = JSON.parse(fs.readFileSync(file, 'utf8'));
+
+    assert.deepEqual(users[0].preferences, {
+      insurerId: 'healthpartners',
+      planId: ''
+    });
+  });
+});
+
+test('saving preferences removes previously stored ZIP information', async () => {
+  await withApp(async ({ request, file }) => {
+    await registerAndLogin(request);
+
+    const users = JSON.parse(fs.readFileSync(file, 'utf8'));
+    users[0].preferences = { zip: '55401' };
+
+    fs.writeFileSync(file, JSON.stringify(users));
+
+    const result = await request(
+      '/api/auth/preferences', 'POST', {
+        insurerId: 'healthpartners',
+        planId: ''
+      }
+    );
+
+    assert.equal(result.status, 200);
+
+    const updated = JSON.parse(fs.readFileSync(file, 'utf8'));
+
+    assert.equal(updated[0].preferences.zip, undefined);
+  });
+});
