@@ -71,6 +71,19 @@ async function initialize() {
   );
 
   const form = $('searchForm');
+
+  const strictLabel = document.createElement('label');
+  const strictInsurance = document.createElement('input');
+
+  strictInsurance.type = 'checkbox';
+  strictInsurance.id = 'strictInsurance';
+
+  strictLabel.append(
+    strictInsurance,
+    document.createTextNode(' Only show published insurance matches')
+  );
+
+  form.append(strictLabel);
   const insurerInput = $('insurerId');
   const planInput = $('planId');
   const selectedParams = new URLSearchParams(location.search);
@@ -282,12 +295,23 @@ async function initialize() {
             zip: $('zip').value.trim(),
             maxDistance: $('maxDistance').value,
             specialties,
+            strictInsurance: strictInsurance.checked,
             ...filters
           })
         }
       );
 
-      showMessage('');
+      const summary = result.insuranceSummary;
+      const total = result.totalResults ?? result.results.length;
+
+      let notice = `${total} provider(s) found.`;
+
+      if (filters.insurerId && summary) {
+        notice += ` ${summary.publishedMatches} published matches; ` +
+          `${summary.coverageUnconfirmed} require coverage confirmation.`;
+      }
+
+      showMessage(notice);
 
       renderResults(
         result.results,
@@ -304,6 +328,7 @@ async function initialize() {
 
   $('clearFilters').addEventListener('click', () => {
     insurerInput.value = '';
+    strictInsurance.checked = false;
     updatePlans();
     $('results').replaceChildren();
     showMessage('');

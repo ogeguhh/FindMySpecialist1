@@ -52,6 +52,12 @@
       "name": "United Healthcare",
       "sourceUrl": "https://www.uhc.com/",
       "plans": []
+    },
+    {
+      "id": "medicaid",
+      "name": "Medicaid / Medical Assistance",
+      "sourceUrl": "https://www.medicaid.gov/",
+      "plans": []
     }
   ]
 }
