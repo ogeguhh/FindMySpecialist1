@@ -1,57 +1,176 @@
+// Where user accounts are stored.
+//
+//   DATABASE_URL (or POSTGRES_URL) set  -> PostgresUserRepository (deployments)
+//   running on Vercel without a database -> UnavailableUserRepository
+//                                           (accounts disabled, guest still works)
+//   otherwise                            -> JsonUserRepository (local development)
+//
+// Every repository has the same async methods: findByEmail, findById, save.
 
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
+const User = require('../models/User');
 
-class UserRepository {
-  constructor(file) {
-    this.file = file || (
-      process.env.VERCEL
-        ? path.join(os.tmpdir(), 'findmyspecialist-users.json')
-        : path.join(__dirname, '../../storage/users.json')
-    );
+class AccountsUnavailableError extends Error {
+  constructor() {
+    super("Accounts aren't available on this deployment yet. Continue as a guest.");
+    this.code = 'ACCOUNTS_UNAVAILABLE';
+  }
+}
 
-    fs.mkdirSync(path.dirname(this.file), {
-      recursive: true
-    });
+// Local development: users are kept in storage/users.json.
+class JsonUserRepository {
+  constructor(file = path.join(__dirname, '../../storage/users.json')) {
+    this.file = file;
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
   }
 
-  all() {
+  readAll() {
     if (!fs.existsSync(this.file)) return [];
-
     try {
-      return JSON.parse(
-        fs.readFileSync(this.file, 'utf8')
-      );
+      return JSON.parse(fs.readFileSync(this.file, 'utf8'));
     } catch {
       return [];
     }
   }
 
-  findByEmail(email) {
-    return this.all().find(
-      u => u.email === email.toLowerCase()
-    );
+  async findByEmail(email) {
+    const found = this.readAll().find(u => u.email === String(email).toLowerCase());
+    return found ? new User(found) : null;
   }
 
-  findById(id) {
-    return this.all().find(u => u.id === id);
+  async findById(id) {
+    const found = this.readAll().find(u => u.id === id);
+    return found ? new User(found) : null;
   }
 
-  save(user) {
-    const users = this.all();
-    const i = users.findIndex(u => u.id === user.id);
+  async save(user) {
+    const users = this.readAll();
+    const index = users.findIndex(u => u.id === user.id);
+    const record = {
+      id: user.id,
+      email: user.email,
+      passwordHash: user.passwordHash,
+      preferences: user.preferences ?? {}
+    };
 
-    if (i < 0) users.push(user);
-    else users[i] = user;
+    if (index < 0) {
+      if (users.some(u => u.email === record.email)) {
+        throw new Error('This email is already registered.');
+      }
+      users.push(record);
+    } else {
+      users[index] = record;
+    }
 
-    fs.writeFileSync(
-      this.file,
-      JSON.stringify(users, null, 2)
-    );
-
-    return user;
+    fs.writeFileSync(this.file, JSON.stringify(users, null, 2));
+    return new User(record);
   }
 }
 
-module.exports = UserRepository;
+// Deployments: users are kept in a Postgres "users" table (see db/schema.sql).
+class PostgresUserRepository {
+  constructor({ pool, connectionString } = {}) {
+    if (pool) {
+      this.pool = pool;
+    } else {
+      const { Pool } = require('pg');
+      this.pool = new Pool({
+        connectionString,
+        // Hosted Postgres (Neon, Supabase, Render) requires TLS.
+        ssl: /localhost|127\.0\.0\.1/.test(connectionString ?? '')
+          ? false
+          : { rejectUnauthorized: false },
+        max: 3,
+        allowExitOnIdle: true
+      });
+    }
+    this.ready = null;
+  }
+
+  // Creates the table on first use, so a fresh database needs no manual step.
+  ensureSchema() {
+    if (!this.ready) {
+      const schema = fs.readFileSync(path.join(__dirname, '../../db/schema.sql'), 'utf8');
+      this.ready = this.pool.query(schema).catch(error => {
+        this.ready = null;
+        throw error;
+      });
+    }
+    return this.ready;
+  }
+
+  toUser(row) {
+    return row
+      ? new User({
+          id: row.id,
+          email: row.email,
+          passwordHash: row.password_hash,
+          preferences: row.preferences ?? {}
+        })
+      : null;
+  }
+
+  async findByEmail(email) {
+    await this.ensureSchema();
+    const { rows } = await this.pool.query(
+      'SELECT id, email, password_hash, preferences FROM users WHERE email = $1',
+      [String(email).toLowerCase()]
+    );
+    return this.toUser(rows[0]);
+  }
+
+  async findById(id) {
+    await this.ensureSchema();
+    const { rows } = await this.pool.query(
+      'SELECT id, email, password_hash, preferences FROM users WHERE id = $1',
+      [id]
+    );
+    return this.toUser(rows[0]);
+  }
+
+  async save(user) {
+    await this.ensureSchema();
+    try {
+      const { rows } = await this.pool.query(
+        `INSERT INTO users (id, email, password_hash, preferences)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (id) DO UPDATE
+           SET email = EXCLUDED.email,
+               password_hash = EXCLUDED.password_hash,
+               preferences = EXCLUDED.preferences,
+               updated_at = now()
+         RETURNING id, email, password_hash, preferences`,
+        [user.id, user.email, user.passwordHash, JSON.stringify(user.preferences ?? {})]
+      );
+      return this.toUser(rows[0]);
+    } catch (error) {
+      // Unique email: two sign-ups with the same address at the same time.
+      if (error.code === '23505') throw new Error('This email is already registered.');
+      throw error;
+    }
+  }
+}
+
+// Vercel with no database: refuse instead of writing to a temporary file that
+// would silently lose accounts.
+class UnavailableUserRepository {
+  async findByEmail() { throw new AccountsUnavailableError(); }
+  async findById() { return null; }
+  async save() { throw new AccountsUnavailableError(); }
+}
+
+function createUserRepository(env = process.env) {
+  const connectionString = env.DATABASE_URL || env.POSTGRES_URL;
+  if (connectionString) return new PostgresUserRepository({ connectionString });
+  if (env.VERCEL) return new UnavailableUserRepository();
+  return new JsonUserRepository(env.USERS_FILE || undefined);
+}
+
+module.exports = {
+  createUserRepository,
+  JsonUserRepository,
+  PostgresUserRepository,
+  UnavailableUserRepository,
+  AccountsUnavailableError
+};
