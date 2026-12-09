@@ -10,6 +10,11 @@ async function requestJson(url) {
 
   const data = await response.json();
 
+  if (response.status === 401 &&
+      !url.startsWith('/api/auth/')) {
+    FmsSession.expired();
+  }
+
   if (!response.ok) {
     throw new Error(
       data.error || data.message || 'Request failed.'
@@ -28,6 +33,8 @@ function appendText(parent, tag, text) {
 
 async function initialize() {
   const auth = await requestJson('/api/auth/me');
+  FmsSession.sync(auth);
+  FmsSession.navigation(auth);
 
   if (!['Guest', 'Login'].includes(auth.accessType)) {
     location.replace('/index.html?authRequired=1');

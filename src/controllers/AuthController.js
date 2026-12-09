@@ -1,3 +1,6 @@
+const { randomUUID } = require('node:crypto');
+const SESSION_DURATION = 4 * 60 * 60 * 1000;
+
 const { validateSelection } = require('../services/InsuranceCatalog');
 
 // Sessions are cookie sessions (cookie-session): req.session is stored, signed,
@@ -29,7 +32,11 @@ class AuthController {
   login = async (req, res) => {
     try {
       const user = await this.service.login(req.body?.email, req.body?.password);
-      req.session = { userId: user.id };
+      req.session = {
+        userId: user.id,
+        sessionId: randomUUID(),
+        expiresAt: Date.now() + SESSION_DURATION
+      };
       res.json({
         message: 'Logged in',
         accessType: 'Login',
@@ -44,7 +51,11 @@ class AuthController {
   };
 
   guest = (req, res) => {
-    req.session = { accessType: 'Guest', intake: {} };
+    req.session = {
+      accessType: 'Guest',
+      sessionId: randomUUID(),
+      expiresAt: Date.now() + SESSION_DURATION
+    };
     res.json({ message: 'Guest session started', accessType: 'Guest' });
   };
 
@@ -66,7 +77,9 @@ class AuthController {
       accessType: user ? 'Login' : (session.accessType === 'Guest' ? 'Guest' : 'None'),
       email: user?.email || null,
       preferences: user?.preferences || {},
-      intake: session.intake || {}
+      sessionId: user || session.accessType === 'Guest'
+        ? session.sessionId : null,
+      intake: {}
     });
   };
 

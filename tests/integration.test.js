@@ -626,3 +626,103 @@ test('saving preferences removes previously stored ZIP information', async () =>
     assert.equal(updated[0].preferences.zip, undefined);
   });
 });
+
+// Session privacy regression tests
+test('guest sessions receive a unique session identifier', async () => {
+  await withApp(async ({ request }) => {
+    await request('/api/auth/guest', 'POST', {});
+    const first = await request('/api/auth/me');
+
+    await request('/api/auth/guest', 'POST', {});
+    const second = await request('/api/auth/me');
+
+    assert.ok(first.data.sessionId);
+    assert.ok(second.data.sessionId);
+    assert.notEqual(first.data.sessionId, second.data.sessionId);
+  });
+});
+
+test('matching does not persist symptoms in the authentication session', async () => {
+  await withApp(async ({ request }) => {
+    await request('/api/auth/guest', 'POST', {});
+
+    const match = await request('/api/match', 'POST', {
+      symptoms: ['Acne', 'Skin Rash']
+    });
+
+    assert.equal(match.status, 200);
+
+    const session = await request('/api/auth/me');
+
+    assert.deepEqual(session.data.intake, {});
+  });
+});
+
+test('matching requires explicitly submitted symptoms', async () => {
+  await withApp(async ({ request }) => {
+    await request('/api/auth/guest', 'POST', {});
+
+    await request('/api/match', 'POST', {
+      symptoms: ['Acne']
+    });
+
+    const result = await request('/api/match', 'POST', {});
+
+    assert.equal(result.status, 400);
+  });
+});
+
+test('logout removes the active session identifier', async () => {
+  await withApp(async ({ request }) => {
+    await registerAndLogin(request);
+
+    const before = await request('/api/auth/me');
+    assert.ok(before.data.sessionId);
+
+    await request('/api/auth/logout', 'POST', {});
+
+    const after = await request('/api/auth/me');
+
+    assert.equal(after.data.sessionId, null);
+    assert.equal(after.data.accessType, 'None');
+  });
+});
+
+test('fresh login creates a new session identifier', async () => {
+  await withApp(async ({ request }) => {
+    await registerAndLogin(request);
+
+    const first = await request('/api/auth/me');
+
+    await request('/api/auth/logout', 'POST', {});
+    await request('/api/auth/login', 'POST', credentials);
+
+    const second = await request('/api/auth/me');
+
+    assert.ok(second.data.sessionId);
+    assert.notEqual(first.data.sessionId, second.data.sessionId);
+  });
+});
+
+test('API responses prohibit browser caching', async () => {
+  const Application = require('../src/Application');
+  const app = new Application({
+    userRepository: new UnavailableUserRepository()
+  });
+
+  const server = app.app.listen(0, '127.0.0.1');
+
+  try {
+    if (!server.listening) {
+      await new Promise(resolve => server.once('listening', resolve));
+    }
+
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/auth/me`
+    );
+
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});

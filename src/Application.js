@@ -30,6 +30,12 @@ class Application {
 
     app.use(express.json());
 
+    // Prevent caching of sensitive application responses.
+    app.use('/api', (req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      next();
+    });
+
     // Sessions live in a signed cookie instead of server memory, so they keep
     // working across restarts and across Vercel's serverless instances.
     const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
@@ -51,6 +57,22 @@ class Application {
       secure: isProduction,
       maxAge: 1000 * 60 * 60 * 4
     }));
+
+    // Enforce session expiration on the server.
+    app.use((req, res, next) => {
+      const session = req.session;
+
+      if (session?.userId || session?.accessType === 'Guest') {
+        if (!Number.isFinite(session.expiresAt) ||
+            session.expiresAt <= Date.now()) {
+          req.session = null;
+        } else if (session.intake) {
+          delete session.intake;
+        }
+      }
+
+      next();
+    });
 
     const auth = new AuthController(new AuthService(options.userRepository || createUserRepository()));
     const symptoms = new SymptomService();
