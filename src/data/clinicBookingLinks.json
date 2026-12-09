@@ -1,0 +1,53 @@
+{
+  "3555 WILLOW LAKE BLVD||VADNAIS HEIGHTS|MN|55110": {
+    "clinic": "Dermatology Consultants — Vadnais Heights",
+    "bookingUrl": "https://dermatologyconsultants.com/request-an-appointment/",
+    "bookingVerified": false,
+    "providerUrl": null,
+    "providerVerified": false,
+    "notes": "Not yet checked: confirm this address on dermatologyconsultants.com, then set the verified flags to true."
+  },
+  "1215 TOWN CENTRE DR|STE 200|EAGAN|MN|55123": {
+    "clinic": "Dermatology Consultants — Eagan",
+    "bookingUrl": "https://dermatologyconsultants.com/request-an-appointment/",
+    "bookingVerified": true,
+    "providerUrl": "https://dermatologyconsultants.com/our-locations/eagan-office/",
+    "providerVerified": true,
+    "dateChecked": "2026-12-09"
+  },
+  "12319 N MOPAC EXPY|STE 100|AUSTIN|TX|78758": {
+    "clinic": "Sanova Dermatology — North Austin",
+    "bookingUrl": "https://sanovadermatology.com/appointments",
+    "bookingVerified": true,
+    "providerUrl": "https://sanovadermatology.com/locations/north-austin",
+    "providerVerified": true,
+    "dateChecked": "2026-12-09"
+  },
+  "3316 W 66TH ST|STE 200|EDINA|MN|55435": {
+    "clinic": "Dermatology Specialists — Edina",
+    "bookingUrl": null,
+    "bookingVerified": false,
+    "providerUrl": "https://www.dermspecpa.com/",
+    "providerVerified": true,
+    "dateChecked": "2026-12-09",
+    "notes": "Booking is by phone only (952-920-3808)."
+  },
+  "909 FULTON ST SE||MINNEAPOLIS|MN|55455": {
+    "clinic": "M Health Fairview Dermatology Clinic — Minneapolis",
+    "bookingUrl": null,
+    "bookingVerified": false,
+    "providerUrl": "https://www.mhealthfairview.org/specialty/dermatology",
+    "providerVerified": true,
+    "dateChecked": "2026-12-09",
+    "notes": "Site has no working online scheduling link; appointments by phone."
+  },
+  "9816 MAYLAND DR||RICHMOND|VA|23233": {
+    "clinic": "Richmond Dermatology",
+    "bookingUrl": null,
+    "bookingVerified": false,
+    "providerUrl": "https://www.richmonddermatology.com/",
+    "providerVerified": true,
+    "dateChecked": "2026-12-09",
+    "notes": "Booking is by phone only (804-282-8510)."
+  }
+}

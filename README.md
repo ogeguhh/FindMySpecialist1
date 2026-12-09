@@ -36,7 +36,7 @@ The application supports registered users and temporary guest access. A visitor 
 | Geocoding | ArcGIS geocoding and ZIP coordinate data |
 | Matching | Rule-based specialty mapping |
 | Reference Data | JSON catalogs for symptoms, specialties, ZIP coordinates, insurance, and booking links |
-| Authentication | Session-based access with hashed passwords |
+| Authentication | Signed cookie sessions; bcrypt-hashed passwords stored in PostgreSQL (JSON file locally) |
 | Hosting Target | Vercel |
 
 ## Data Sources and Limitations
@@ -129,6 +129,26 @@ The application uses JSON files for reference information, including:
 
 These files support specialty matching, location searches, insurance filtering, and external link management.
 
+## Adding Booking and Provider Links
+
+NPPES does not include websites, so booking and provider-page links are kept in `src/data/clinicBookingLinks.json`, keyed by practice address. Every provider at that address gets the same links.
+
+```json
+"1215 TOWN CENTRE DR|STE 200|EAGAN|MN|55123": {
+  "clinic": "Dermatology Consultants — Eagan",
+  "bookingUrl": "https://dermatologyconsultants.com/request-an-appointment/",
+  "bookingVerified": true,
+  "providerUrl": "https://dermatologyconsultants.com/our-locations/eagan-office/",
+  "providerVerified": true,
+  "dateChecked": "2026-12-09"
+}
+```
+
+- **Key:** `street|suite|city|state|zip`. Write it the way NPPES shows the address; `SUITE`/`STE`/`#`, `STREET`/`ST`, `NORTH`/`N`, a suite inside the street line, and floor numbers are all normalized (see `src/services/PracticeAddress.js`).
+- **Suite fallback:** if a provider's record has no suite (or a different one), the link is still used when only one clinic is listed for that building.
+- **Verification:** a button appears only when its `...Verified` flag is `true` and the URL is `https://`. Before setting a flag to `true`, open the page and confirm it is the right clinic and address and, for `bookingUrl`, that it actually leads to booking.
+- Run `npm test` after editing; a test checks that every entry is well formed.
+
 ## Installation and Local Setup
 
 ### Requirements
@@ -187,18 +207,45 @@ npm test
 
 Vercel is the intended deployment platform for FindMySpecialist.
 
-Before production deployment:
+### How sessions and accounts work
 
-1. Configure a Vercel-compatible Express entry point.
-2. Configure production environment variables.
-3. Set a strong session secret.
-4. Use persistent storage for registered accounts.
-5. Configure a persistent session store instead of the default in-memory store.
-6. Verify that frontend pages and backend API routes work.
-7. Test NPPES and ArcGIS requests from the deployed environment.
-8. Verify login, guest access, provider searches, and booking links.
+| Piece | Where it is stored | Why |
+| --- | --- | --- |
+| Session (who is logged in, guest flag, intake answers) | A signed cookie in the browser (`cookie-session`, cookie `fms_session`) | Works across restarts and across Vercel's serverless instances; no server memory involved. |
+| Registered accounts and saved preferences | **PostgreSQL** `users` table when `DATABASE_URL` is set; `storage/users.json` locally | Vercel's filesystem is temporary, so deployed accounts need a database. |
 
-**Deployment Status:** A successful production deployment has not yet been verified in this README.
+If the app runs on Vercel **without** `DATABASE_URL`, Register and Log In return "Accounts aren't available on this deployment yet" instead of silently losing accounts. Guest access still works.
+
+### Environment variables
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `SESSION_SECRET` | Yes (production) | Long random string used to sign session cookies. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Changing it logs everyone out. |
+| `DATABASE_URL` | For accounts | PostgreSQL connection string. `POSTGRES_URL` is also accepted. Added automatically when you connect Neon in Vercel. |
+
+### Setting up Neon Postgres on Vercel
+
+1. In the Vercel dashboard, open the project → **Storage** → **Create Database** → choose **Neon** (Postgres) → create it and **connect it to this project** (all environments).
+2. Check **Settings → Environment Variables**: `DATABASE_URL` (or `POSTGRES_URL`) should now be listed.
+3. Add `SESSION_SECRET` there as well.
+4. **Redeploy** (Deployments → ⋯ → Redeploy) so the new variables are picked up.
+5. Open the site, register an account, log out, and log back in. The `users` table is created automatically on first use; the schema is in `db/schema.sql` if you want to create it yourself.
+
+Any PostgreSQL host works (Neon, Supabase, Render Postgres, …); just set `DATABASE_URL`.
+
+### Running the account tests against Postgres
+
+```bash
+TEST_DATABASE_URL=postgres://user:password@host/dbname npm test
+```
+
+Without `TEST_DATABASE_URL`, the Postgres tests are skipped and the JSON-file tests still run.
+
+### Before presenting
+
+1. Verify that frontend pages and backend API routes work on the deployed URL.
+2. Test NPPES and ArcGIS requests from the deployed environment.
+3. Verify register, login, logout, guest access, provider searches, and booking links.
 
 ## Project Scope
 

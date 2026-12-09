@@ -1,63 +1,635 @@
-// Frontend uses ordinary JavaScript functions, not classes.
-const $=id=>document.getElementById(id);
-const api=async(url,options={})=>{const res=await fetch(url,{headers:{'Content-Type':'application/json'},...options});const data=await res.json();if(!res.ok)throw Error(data.message||'Request failed');return data;};
-const post=(url,body)=>api(url,{method:'POST',body:JSON.stringify(body)});
-const message=(text,type='')=>{if($('message')){$('message').textContent=text;$('message').className='notice '+type;}};
-const store=(key,val)=>sessionStorage.setItem(key,JSON.stringify(val));
-const load=(key,fallback)=>{try{return JSON.parse(sessionStorage.getItem(key))??fallback;}catch{return fallback;}};
-const go=path=>location.href=path;
-const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
-const formatInsurance=(insurance={})=>Object.entries(insurance).map(([provider,plans])=>`${provider}: ${Array.isArray(plans)?plans.join(', '):plans}`).join(' • ')||'No demonstration insurance listed';
-const intakeState=()=>load('intake',{});
-const saveIntake=(patch={})=>{const next={...intakeState(),...patch};store('intake',next);return next;};
 
-if($('guest'))$('guest').onclick=async()=>{try{await post('/api/auth/guest',{});sessionStorage.clear();go('/intake.html');}catch(e){message(e.message,'error');}};
-if($('loginForm'))$('loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await post('/api/auth/login',Object.fromEntries(f));sessionStorage.clear();go('/intake.html');}catch(err){message(err.message,'error');}};
-if($('signupForm'))$('signupForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{const r=await post('/api/auth/register',Object.fromEntries(f));message(r.message);setTimeout(()=>go('/login.html'),1200);}catch(err){message(err.message,'error');}};
-
-if($('intakeForm')){
-  const selected=Array.isArray(intakeState().symptoms)?[...new Set(intakeState().symptoms)]:[];
-  const syncForm=()=>{const state=intakeState();if(state.zip)$('zip').value=state.zip;if(state.age)$('age').value=state.age;if(state.insuranceProvider)$('insuranceProvider').value=state.insuranceProvider;if(state.insurancePlan)$('insurancePlan').value=state.insurancePlan;};
-  const setSelectedCount=()=>{$('selectedCount').textContent=`${selected.length} of 3 selected`;};
-  const fillPlans=(provider)=>{const items=(catalog[provider]||[]);$('insurancePlan').innerHTML='<option value="">Any plan</option>'+items.map(plan=>`<option value="${escapeHtml(plan)}">${escapeHtml(plan)}</option>`).join('');const saved=intakeState().insurancePlan;if(saved&&items.includes(saved))$('insurancePlan').value=saved;};
-  let catalog={};
-  const renderSymptoms=async()=>{const q=$('symptomSearch')?.value||'';const data=await api('/api/symptoms?q='+encodeURIComponent(q));$('symptomChoices').innerHTML=(data.symptoms||[]).map(s=>`<label><input type="checkbox" value="${escapeHtml(s)}" ${selected.includes(s)?'checked':''}>${escapeHtml(s)}</label>`).join('')||'<p>No supported symptoms found.</p>';$('symptomChoices').querySelectorAll('input').forEach(input=>input.onchange=()=>{if(input.checked&&selected.length>=3){input.checked=false;message('You can select a maximum of 3 symptoms.','error');return;}const value=input.value;const next=input.checked?[...selected,value]:selected.filter(s=>s!==value);selected.splice(0,selected.length,...new Set(next));saveIntake({symptoms:[...selected]});setSelectedCount();});setSelectedCount();};
-  const loadCatalog=async()=>{catalog=(await api('/api/catalog')).insuranceCatalog;const providers=Object.keys(catalog);$('insuranceProvider').innerHTML='<option value="">Any insurance</option>'+providers.map(p=>`<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
-    const savedProvider=intakeState().insuranceProvider||'';if(savedProvider&&catalog[savedProvider]){$('insuranceProvider').value=savedProvider;}fillPlans($('insuranceProvider').value||savedProvider||'');};
-  $('insuranceProvider').onchange=()=>fillPlans($('insuranceProvider').value);
-  $('symptomSearch').oninput=renderSymptoms;
-  syncForm();
-  loadCatalog().catch(e=>message(e.message,'error'));
-  renderSymptoms().catch(e=>message(e.message,'error'));
-  $('intakeForm').onsubmit=async e=>{e.preventDefault();const form=new FormData(e.target);const payload={zip:String(form.get('zip')||'').trim(),age:String(form.get('age')||'').trim(),insuranceProvider:String(form.get('insuranceProvider')||'').trim(),insurancePlan:String(form.get('insurancePlan')||'').trim(),symptoms:[...selected]};try{const r=await post('/api/intake/symptoms',payload);if(r.status==='Urgent'){message(r.message,'urgent');return;}saveIntake(payload);store('specialties',[]);go('/match.html');}catch(e){message(e.message,'error');}};
+function appointmentSearchUrl(provider) {
+  // NPPES does not provide booking URLs. This is a search link, not a verified booking page.
+  const parts = [provider.clinic, provider.name, provider.location, provider.zip, 'appointments'];
+  return 'https://www.google.com/search?' + new URLSearchParams({
+    q: parts.filter(Boolean).join(' ')
+  }).toString();
 }
 
-if($('matchPage')){
-  const root=$('matches');
-  const render=async()=>{const symptoms=Array.isArray(intakeState().symptoms)?intakeState().symptoms:[];const summary=$('matchSummary');if(!symptoms.length){summary.textContent='Complete your intake to see specialist matches.';root.innerHTML='<p>Please complete the intake form first.</p>';return;}
-    try{const result=await post('/api/match',{symptoms});if(result.status==='Urgent'){summary.textContent='Urgent warning sign';root.innerHTML=`<p class="notice urgent">${escapeHtml(result.message)}</p>`;return;}const specialties=Array.isArray(result.specialties)?result.specialties:[];saveIntake({symptoms,specialties});store('specialties',specialties);summary.textContent=`Matched ${specialties.length} distinct specialty${specialties.length===1?'':'ies'}.`;
-      if(!specialties.length){root.innerHTML='<p>No supported specialty match was found for the chosen symptoms.</p>';return;}
-      root.innerHTML='<p><strong>Matched specialties:</strong> '+specialties.map(s=>escapeHtml(s)).join(', ')+'</p>';
-    }catch(e){message(e.message,'error');}};
-  $('backToIntake').onclick=()=>go('/intake.html');
-  $('findSpecialistsBtn').onclick=()=>{const specialties=Array.isArray(load('specialties',[]))?load('specialties',[]):[];if(!specialties.length){message('No specialty match was found. Please review the intake questions and try again.','error');return;}go('/specialists.html');};
-  render().catch(e=>message(e.message,'error'));
+const $ = id => document.getElementById(id);
+const api = async (url, options = {}) => {
+  const response = await fetch(url, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Request failed.');
+  return data;
+};
+const post = (url, body) => api(url, {
+  method: 'POST',
+  body: JSON.stringify(body)
+});
+const message = (text, type = '') => {
+  const target = $('message');
+  if (!target) return;
+  target.textContent = text;
+  target.className = type ? `notice ${type}` : 'notice';
+};
+const load = (key, fallback) => {
+  try {
+    const value = sessionStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+const store = (key, value) => sessionStorage.setItem(key, JSON.stringify(value));
+const intakeState = () => load('intake', {});
+
+const accessReady = (async () => {
+  const current = await api('/api/auth/me');
+  const hasAccess = current.accessType === 'Guest' || current.accessType === 'Login';
+  const protectedPaths = new Set([
+    '/intake.html',
+    '/match.html',
+    '/specialists.html',
+    '/details.html'
+  ]);
+
+  for (const link of document.querySelectorAll('header nav a')) {
+    if (!protectedPaths.has(new URL(link.href, location.href).pathname)) continue;
+    link.hidden = !hasAccess;
+    link.setAttribute('aria-hidden', String(!hasAccess));
+    if (!hasAccess) link.removeAttribute('href');
+  }
+
+  if (current.intake && Object.keys(current.intake).length) {
+    store('intake', current.intake);
+  }
+
+  if (!hasAccess && protectedPaths.has(location.pathname)) {
+    location.replace('/index.html?authRequired=1');
+  }
+
+  if (new URLSearchParams(location.search).has('authRequired')) {
+    message('Continue as a guest or log in to access Symptoms, Match, Find, and Details.');
+  }
+
+  return current;
+})().catch(error => {
+  message(error.message, 'error');
+  return null;
+});
+
+if ($('guest')) {
+  $('guest').onclick = async () => {
+    $('guest').disabled = true;
+    try {
+      await post('/api/auth/guest', {});
+      sessionStorage.removeItem('intake');
+      sessionStorage.removeItem('specialties');
+      location.href = '/intake.html';
+    } catch (error) {
+      message(error.message, 'error');
+      $('guest').disabled = false;
+    }
+  };
 }
 
-if($('specialistsPage')){
-  let catalog={};
-  const fillOptions=(select,items,placeholder='')=>{select.innerHTML='<option value="">'+placeholder+'</option>'+items.map(item=>`<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`).join('');};
-  const updatePlans=()=>{const provider=$('insuranceProvider').value;const items=catalog[provider]||[];fillOptions($('insurancePlan'),items,'Any plan');const saved=intakeState().insurancePlan||'';if(saved&&items.includes(saved))$('insurancePlan').value=saved;};
-  const getSearchFilters=()=>({zip:$('zip').value.trim(),insuranceProvider:$('insuranceProvider').value.trim(),insurancePlan:$('insurancePlan').value.trim(),maxDistance:$('maxDistance').value.trim()});
-  const renderResults=(results=[],disclaimer='')=>{const root=$('results');root.replaceChildren();const note=document.createElement('p');note.textContent=disclaimer;root.append(note);if(!results.length){const empty=document.createElement('p');empty.textContent='No providers match the selected specialty and filters. Please adjust the distance or insurance filters.';root.append(empty);return;}results.forEach(provider=>{const card=document.createElement('div');card.className='provider';const title=document.createElement('strong');title.textContent=provider.name;const line=document.createElement('p');line.textContent=`${provider.specialty} • ${provider.clinic} • ${provider.location} ${provider.zip?`(${provider.zip})`:''}`;const distance=document.createElement('p');distance.textContent=`Demo distance: ${provider.distanceMiles} miles`;const insurance=document.createElement('p');insurance.textContent=formatInsurance(provider.insurance);const actions=document.createElement('p');const link=document.createElement('a');link.href=`/details.html?id=${encodeURIComponent(provider.id)}`;link.textContent='View Details';actions.append(link);card.append(title,line,distance,insurance,actions);root.append(card);});};
-  const search=async()=>{const specialties=Array.isArray(load('specialties',[]))?load('specialties',[]):[];const filters=getSearchFilters();const params=new URLSearchParams();if(specialties.length>1){params.set('specialties',specialties.join(','));}else if(specialties.length===1){params.set('specialty',specialties[0]);}for(const [key,value]of Object.entries(filters)){if(value)params.set(key,value);}try{const r=await api('/api/providers?'+params.toString());const resultList=Array.isArray(r.results)?r.results:[];store('filters',filters);renderResults(resultList,r.disclaimer||'');}catch(e){message(e.message,'error');}};
-  (async()=>{try{catalog=(await api('/api/catalog')).insuranceCatalog;fillOptions($('insuranceProvider'),Object.keys(catalog),'Any insurance');const state=intakeState();const savedFilters=load('filters',{});const savedProvider=state.insuranceProvider||savedFilters.insuranceProvider||'';const savedPlan=state.insurancePlan||savedFilters.insurancePlan||'';const savedZip=state.zip||savedFilters.zip||'';const savedDistance=savedFilters.maxDistance||'';const savedInsurance=savedFilters.insuranceProvider||'';if(savedZip)$('zip').value=savedZip;if(savedInsurance&&catalog[savedInsurance])$('insuranceProvider').value=savedInsurance;updatePlans();if(savedPlan&&$('insurancePlan').options.length){$('insurancePlan').value=savedPlan;}if(savedDistance)$('maxDistance').value=savedDistance;const storedSpecialties=Array.isArray(load('specialties',[]))?load('specialties',[]):[];if(!storedSpecialties.length){const fromState=Array.isArray(state.specialties)?state.specialties:[];store('specialties',fromState);}search().catch(e=>message(e.message,'error'));}catch(e){message(e.message,'error');}})();
-  $('searchForm').onsubmit=e=>{e.preventDefault();search().catch(e=>message(e.message,'error'));};
-  $('insuranceProvider').onchange=updatePlans;
-  $('clearFilters').onclick=()=>{sessionStorage.removeItem('filters');$('searchForm').reset();updatePlans();search().catch(e=>message(e.message,'error'));};
-  $('savePrefs').onclick=async()=>{try{const {zip,insuranceProvider,insurancePlan}=getSearchFilters();await post('/api/auth/preferences',{zip,insuranceProvider,insurancePlan});message('Preferences saved.');}catch(e){message(e.message,'error');}};
+if ($('loginForm')) {
+  $('loginForm').onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"], button:not([type])');
+    if (button) button.disabled = true;
+
+    try {
+      await post('/api/auth/login', {
+        email: form.elements.email.value,
+        password: form.elements.password.value
+      });
+      location.href = '/intake.html';
+    } catch (error) {
+      message(error.message, 'error');
+      if (button) button.disabled = false;
+    }
+  };
 }
 
-if($('providerDetails')){
-  (async()=>{try{const id=new URLSearchParams(location.search).get('id');if(!id){message('Choose a provider from Find Specialists.');return;}const {provider, message: msg}=await api('/api/providers/'+encodeURIComponent(id));const root=$('providerDetails');const lines=[['Name',provider.name],['Specialty',provider.specialty],['Clinic',provider.clinic],['Location',provider.location],['Insurance',formatInsurance(provider.insurance||{})],['Details',provider.detailsStatus||'Partial']];lines.forEach(([label,value])=>{const p=document.createElement('p');p.textContent=`${label}: ${value || 'Not provided'}`;root.append(p);});if(provider.bookingUrl){const link=document.createElement('a');link.href=provider.bookingUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Book Appointment (external website)';root.append(link);}else{const note=document.createElement('p');note.textContent=msg||'Online booking is unavailable for this provider.';root.append(note);}}catch(e){message(e.message,'error');}})();
+if ($('signupForm')) {
+  $('signupForm').onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"], button:not([type])');
+    if (button) button.disabled = true;
+
+    try {
+      const credentials = {
+        email: form.elements.email.value,
+        password: form.elements.password.value
+      };
+      await post('/api/auth/register', credentials);
+      await post('/api/auth/login', credentials);
+      location.href = '/intake.html';
+    } catch (error) {
+      message(error.message, 'error');
+      if (button) button.disabled = false;
+    }
+  };
+}
+
+if ($('intakeForm')) {
+  (async () => {
+    const current = await accessReady;
+    const form = $('intakeForm');
+    const providerSelect = $('insuranceProvider');
+    const planSelect = $('insurancePlan');
+    const searchInput = $('symptomSearch');
+    const choices = $('symptomChoices');
+    const selected = new Set(intakeState().symptoms ?? []);
+
+    const addOption = (select, value, label) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      select.append(option);
+    };
+
+    const catalog = await api('/api/catalog');
+    addOption(providerSelect, '', 'Select a provider (optional)');
+    const catalogInsurers = Array.isArray(catalog.insuranceCatalog.insurers)
+      ? catalog.insuranceCatalog.insurers
+      : Object.entries(catalog.insuranceCatalog.insurers).map(([id, insurer]) => ({
+        id,
+        ...insurer
+      }));
+    for (const insurer of catalogInsurers) {
+      addOption(providerSelect, insurer.id, insurer.name);
+    }
+    const previous = { ...(current?.preferences ?? {}), ...intakeState() };
+    providerSelect.value = previous.insurerId ?? previous.insuranceProviderId ?? '';
+
+    const updatePlans = (planId = '') => {
+      planSelect.replaceChildren();
+      const insurer = catalogInsurers.find(item => item.id === providerSelect.value);
+      const plans = insurer?.plans ?? [];
+      const planList = Array.isArray(plans)
+        ? plans
+        : Object.entries(plans).map(([id, plan]) => ({ id, ...plan }));
+      addOption(planSelect, '', 'Any plan');
+      for (const plan of planList) {
+        addOption(planSelect, plan.id, plan.name);
+      }
+      planSelect.disabled = !insurer;
+      planSelect.value = planId;
+    };
+    providerSelect.onchange = () => {
+      planSelect.value = '';
+      updatePlans();
+    };
+    updatePlans(previous.planId ?? previous.insurancePlanId ?? '');
+
+    for (const field of ['city', 'state', 'zip']) {
+      $(field).value = previous[field] ?? '';
+    }
+    $('age').value = previous.age ?? '';
+
+    const renderSymptoms = async () => {
+      const { symptoms } = await api(
+        `/api/symptoms?q=${encodeURIComponent(searchInput.value.trim())}`
+      );
+      choices.replaceChildren();
+      for (const symptom of symptoms) {
+        const label = document.createElement('label');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = symptom;
+        checkbox.checked = selected.has(symptom);
+        checkbox.disabled = !checkbox.checked && selected.size >= 3;
+        checkbox.onchange = () => {
+          if (checkbox.checked) selected.add(symptom);
+          else selected.delete(symptom);
+          $('selectedCount').textContent = `${selected.size} of 3 selected`;
+          renderSymptoms().catch(error => message(error.message, 'error'));
+        };
+        label.append(checkbox, document.createTextNode(symptom));
+        choices.append(label);
+      }
+      $('selectedCount').textContent = `${selected.size} of 3 selected`;
+    };
+
+    searchInput.oninput = () => {
+      renderSymptoms().catch(error => message(error.message, 'error'));
+    };
+    await renderSymptoms();
+
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const intake = {
+        city: $('city').value.trim(),
+        state: $('state').value.trim().toUpperCase(),
+        zip: $('zip').value.trim(),
+        age: Number($('age').value),
+        insurerId: providerSelect.value,
+        planId: planSelect.value,
+        symptoms: [...selected]
+      };
+
+      try {
+        const result = await post('/api/intake/symptoms', intake);
+        if (!result.valid) {
+          message(result.message, result.status === 'Urgent' ? 'urgent' : 'error');
+          return;
+        }
+
+        store('intake', result.intake);
+        location.href = '/match.html';
+      } catch (error) {
+        message(error.message, 'error');
+      }
+    };
+  })().catch(error => message(error.message, 'error'));
+}
+
+if ($('matchPage')) {
+  (async () => {
+    await accessReady;
+    const state = intakeState();
+    const result = await post('/api/match', {
+      symptoms: state.symptoms ?? []
+    });
+    $('matchSummary').textContent = result.message || result.matchStatus;
+    const matches = $('matches');
+    matches.replaceChildren();
+
+    for (const specialty of result.specialties ?? []) {
+      const item = document.createElement('p');
+      item.textContent = specialty;
+      matches.append(item);
+    }
+    store('specialties', result.specialties ?? []);
+
+    $('backToIntake').onclick = () => {
+      location.href = '/intake.html';
+    };
+    $('findSpecialistsBtn').onclick = () => {
+      location.href = '/specialists.html';
+    };
+  })().catch(error => message(error.message, 'error'));
+}
+
+if ($('specialistsPage')) {
+  (async () => {
+    const current = await accessReady;
+    const form = $('searchForm');
+    const zipInput = $('zip');
+    const distanceInput = $('maxDistance');
+    const insurerInput = $('insurerId');
+    const planInput = $('planId');
+    const exactPlanInput = $('exactPlanOnly');
+    const catalog = await api('/api/catalog');
+    const insurers = catalog.insuranceCatalog.insurers;
+
+    function addParagraph(parent, text) {
+      const paragraph = document.createElement('p');
+      paragraph.textContent = text;
+      parent.append(paragraph);
+    }
+
+    function addInsuranceSection(parent, provider) {
+      const section = document.createElement('section');
+      const heading = document.createElement('h3');
+      heading.textContent = 'Insurance';
+      section.append(heading);
+
+      const listings = provider.insuranceListings ?? [];
+      addParagraph(
+        section,
+        provider.insuranceStatus ??
+          (listings.length
+            ? 'Published listings shown; choose an insurer and plan to compare.'
+            : 'Insurance information unavailable')
+      );
+
+      for (const listing of listings) {
+        const publishedDetails = [
+          listing.insurer,
+          listing.exactPlanName,
+          listing.planType,
+          listing.description
+        ].filter(Boolean);
+        const row = document.createElement('p');
+        row.append(document.createTextNode(publishedDetails.join(' · ')));
+        if (listing.networkStatus === 'out') {
+          row.append(document.createTextNode(' — source lists as out of network'));
+        } else if (listing.networkStatus === 'in') {
+          row.append(document.createTextNode(' — source lists as accepted'));
+        }
+
+        row.append(document.createTextNode(' · '));
+        const source = document.createElement('a');
+        source.href = listing.sourceUrl;
+        source.target = '_blank';
+        source.rel = 'noopener noreferrer';
+        source.textContent =
+          listing.sourceType === 'provider' ? 'Provider profile' : 'Clinic page';
+        row.append(source);
+        if (listing.dateChecked) {
+          row.append(document.createTextNode(` (checked ${listing.dateChecked})`));
+        }
+        section.append(row);
+      }
+
+      parent.append(section);
+    }
+
+    function searchParams(filters, specialties) {
+      return new URLSearchParams({
+        zip: filters.zip,
+        maxDistance: filters.maxDistance,
+        specialties: specialties.join(','),
+        insurerId: filters.insurerId,
+        planId: filters.planId,
+        exactPlanOnly: String(filters.exactPlanOnly)
+      });
+    }
+
+    function renderResults(results, disclaimer, filters, specialties) {
+      const root = $('results');
+      root.replaceChildren();
+      if (disclaimer) addParagraph(root, disclaimer);
+
+      if (!results.length) {
+        addParagraph(root, filters.exactPlanOnly
+          ? 'No exact in-network plan matches were found. Other providers are hidden by the selected filter.'
+          : 'No practices matched this specialty and distance.');
+        return;
+      }
+
+      for (const provider of results) {
+        const card = document.createElement('div');
+        card.className = 'provider';
+
+        const title = document.createElement('strong');
+        title.textContent = provider.name;
+        card.append(title);
+
+        const address = [provider.location, provider.zip].filter(Boolean).join(' ');
+        addParagraph(card, [provider.specialty, provider.clinic, address]
+          .filter(Boolean).join(' • '));
+        addParagraph(card, provider.phone
+          ? `Phone: ${provider.phone}`
+          : 'Phone unavailable');
+        addParagraph(card, Number.isFinite(provider.distanceMiles)
+          ? `Approx. ${provider.distanceMiles.toFixed(1)} miles from ZIP center`
+          : 'Distance unavailable');
+        addInsuranceSection(card, provider);
+
+        const detailsParams = searchParams(filters, specialties);
+        detailsParams.set('id', provider.id);
+        const detailsLink = document.createElement('a');
+        detailsLink.href = `/details.html?${detailsParams}`;
+        detailsLink.textContent = 'View Details';
+        card.append(detailsLink);
+
+        {
+          const bookingLink = document.createElement('a');
+          bookingLink.href = provider.bookingUrl || appointmentSearchUrl(provider);
+          bookingLink.target = '_blank';
+          bookingLink.rel = 'noopener noreferrer';
+          bookingLink.textContent = provider.bookingUrl ? 'Request an appointment with the clinic' : 'Find clinic appointment options (search)';
+          const actions = document.createElement('p');
+          actions.append(bookingLink);
+          card.append(actions);
+        }
+
+        root.append(card);
+      }
+    }
+
+    function updatePlans(selectedPlan = '') {
+      planInput.replaceChildren();
+      const insurer = insurers[insurerInput.value];
+      const plans = insurer?.plans ?? {};
+
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = insurer
+        ? Object.keys(plans).length
+          ? 'Any plan / insurer only'
+          : 'No plan names published'
+        : 'Select an insurer first';
+      planInput.append(placeholder);
+
+      for (const [id, plan] of Object.entries(plans)) {
+        const option = document.createElement('option');
+        option.value = id;
+        option.textContent = plan.name;
+        option.dataset.matchType = plan.matchType;
+        planInput.append(option);
+      }
+
+      planInput.disabled = !insurer || !Object.keys(plans).length;
+      planInput.value = selectedPlan;
+      exactPlanInput.checked = false;
+      exactPlanInput.disabled =
+        !planInput.selectedOptions[0]?.dataset.matchType ||
+        planInput.selectedOptions[0].dataset.matchType !== 'exact';
+    }
+
+    const urlFilters = new URLSearchParams(location.search);
+    const savedFilters = load('filters', {});
+    const intake = intakeState();
+    const filters = {
+      zip: urlFilters.get('zip') ?? savedFilters.zip ??
+        intake.zip ?? current?.preferences?.zip ?? '',
+      maxDistance:
+        urlFilters.get('maxDistance') ?? savedFilters.maxDistance ?? '10',
+      insurerId:
+        urlFilters.get('insurerId') ?? savedFilters.insurerId ??
+        intake.insurerId ?? current?.preferences?.insurerId ?? '',
+      planId:
+        urlFilters.get('planId') ?? savedFilters.planId ??
+        intake.planId ?? current?.preferences?.planId ?? '',
+      exactPlanOnly:
+        (urlFilters.get('exactPlanOnly') ?? String(savedFilters.exactPlanOnly)) === 'true'
+    };
+
+    zipInput.value = filters.zip;
+    distanceInput.value = filters.maxDistance;
+    for (const [id, insurer] of Object.entries(insurers)) {
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = insurer.name;
+      insurerInput.append(option);
+    }
+    insurerInput.value = insurers[filters.insurerId] ? filters.insurerId : '';
+    updatePlans(filters.planId);
+    exactPlanInput.checked =
+      filters.exactPlanOnly && !exactPlanInput.disabled;
+
+    insurerInput.onchange = () => updatePlans();
+    planInput.onchange = () => {
+      exactPlanInput.checked = false;
+      exactPlanInput.disabled =
+        planInput.selectedOptions[0]?.dataset.matchType !== 'exact';
+    };
+
+    async function search() {
+      if (!zipInput.value || !form.reportValidity()) return;
+
+      const selected = load('specialties', []);
+      const specialties = Array.isArray(selected) && selected.length
+        ? selected
+        : intakeState().specialties ?? [];
+      const currentFilters = {
+        zip: zipInput.value.trim(),
+        maxDistance: distanceInput.value,
+        insurerId: insurerInput.value,
+        planId: planInput.value,
+        exactPlanOnly: exactPlanInput.checked
+      };
+      const query = searchParams(currentFilters, specialties);
+
+      $('results').replaceChildren();
+      message('Searching for providers…');
+
+      try {
+        const response = await api(`/api/providers?${query}`);
+        store('filters', currentFilters);
+        renderResults(
+          response.results ?? [],
+          response.disclaimer ?? '',
+          currentFilters,
+          specialties
+        );
+        message('');
+      } catch (error) {
+        message(error.message, 'error');
+      }
+    }
+
+    form.onsubmit = event => {
+      event.preventDefault();
+      search();
+    };
+
+    $('clearFilters').onclick = async () => {
+      try {
+        await post('/api/providers/clear', {});
+        sessionStorage.removeItem('filters');
+        zipInput.value = intakeState().zip || '';
+        distanceInput.value = '10';
+        insurerInput.value = '';
+        updatePlans();
+        $('results').replaceChildren();
+        if (zipInput.value) await search();
+        else message('');
+      } catch (error) {
+        message(error.message, 'error');
+      }
+    };
+
+    $('savePrefs').onclick = async () => {
+      if (!form.reportValidity()) return;
+
+      try {
+        await post('/api/auth/preferences', {
+          zip: zipInput.value.trim(),
+          insurerId: insurerInput.value,
+          planId: planInput.value
+        });
+        message('Preferences saved.');
+      } catch (error) {
+        message(error.message, 'error');
+      }
+    };
+
+    if (filters.zip) search();
+  })().catch(error => message(error.message, 'error'));
+}
+
+if ($('providerDetails')) {
+  (async () => {
+    await accessReady;
+    try {
+      const params = new URLSearchParams(location.search);
+      const id = params.get('id');
+
+      if (!id) {
+        message('Choose a provider from Find Specialists.');
+        return;
+      }
+
+      const detailQuery = new URLSearchParams({
+        insurerId: params.get('insurerId') ?? '',
+        planId: params.get('planId') ?? ''
+      });
+      const { provider, message: notice } = await api(
+        `/api/providers/${encodeURIComponent(id)}?${detailQuery}`
+      );
+      const root = $('providerDetails');
+      const fields = [
+        ['Name', provider.name],
+        ['Specialty', provider.specialty],
+        ['Clinic', provider.clinic],
+        ['Location', [provider.location, provider.zip].filter(Boolean).join(' ')],
+        ['Phone', provider.phone]
+      ];
+
+      for (const [label, value] of fields) {
+        const line = document.createElement('p');
+        line.textContent = `${label}: ${value || 'Not provided'}`;
+        root.append(line);
+      }
+
+      const insuranceRoot = $('insuranceDetails');
+      const status = document.createElement('p');
+      status.textContent = provider.insuranceStatus ??
+        ((provider.insuranceListings ?? []).length
+          ? 'Published listings shown; choose an insurer and plan to compare.'
+          : 'Insurance information unavailable');
+      insuranceRoot.append(status);
+
+      for (const listing of provider.insuranceListings ?? []) {
+        const row = document.createElement('p');
+        row.append(document.createTextNode([
+          listing.insurer,
+          listing.exactPlanName,
+          listing.planType,
+          listing.description
+        ].filter(Boolean).join(' · ')));
+        if (listing.networkStatus === 'out') {
+          row.append(document.createTextNode(' — source lists as out of network'));
+        } else if (listing.networkStatus === 'in') {
+          row.append(document.createTextNode(' — source lists as accepted'));
+        }
+        row.append(document.createTextNode(' · '));
+
+        const source = document.createElement('a');
+        source.href = listing.sourceUrl;
+        source.target = '_blank';
+        source.rel = 'noopener noreferrer';
+        source.textContent =
+          listing.sourceType === 'provider' ? 'Provider profile' : 'Clinic page';
+        row.append(source);
+        if (listing.dateChecked) {
+          row.append(document.createTextNode(` (checked ${listing.dateChecked})`));
+        }
+        insuranceRoot.append(row);
+      }
+
+      const backParams = new URLSearchParams(params);
+      backParams.delete('id');
+      $('backToResults').href = `/specialists.html?${backParams}`;
+
+      {
+        const link = document.createElement('a');
+        link.href = provider.bookingUrl || appointmentSearchUrl(provider);
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = provider.bookingUrl ? 'Request an appointment with the clinic' : 'Find clinic appointment options (search)';
+        root.append(link);
+      }
+      if (notice && !provider.bookingUrl) {
+        const line = document.createElement('p');
+        line.textContent = notice;
+        root.append(line);
+      }
+    } catch (error) {
+      message(error.message, 'error');
+    }
+  })().catch(error => message(error.message, 'error'));
 }

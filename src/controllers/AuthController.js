@@ -1,8 +1,113 @@
-class AuthController {constructor(service){this.service=service;}
- register=async(req,res)=>{try{await this.service.register(req.body.email,req.body.password);res.status(201).json({message:'Account created successfully. Please log in.'});}catch(e){res.status(400).json({message:e.message});}};
- login=async(req,res)=>{try{const u=await this.service.login(req.body.email,req.body.password);req.session.regenerate(err=>{if(err)return res.status(500).json({message:'Session error'});req.session.userId=u.id;res.json({message:'Logged in',accessType:'Login',email:u.email,preferences:u.preferences});});}catch(e){res.status(401).json({message:e.message});}};
- guest=(req,res)=>{req.session.regenerate(err=>{if(err)return res.status(500).json({message:'Session error'});req.session.accessType='Guest';req.session.intake={};res.json({message:'Guest session started',accessType:'Guest'});});};
- me=(req,res)=>{const u=req.session.userId&&this.service.repo.findById(req.session.userId);res.json({accessType:u?'Login':req.session.accessType||'None',email:u?.email||null,preferences:u?.preferences||{},intake:req.session.intake||{}});};
- save=(req,res)=>{if(!req.session.userId)return res.status(401).json({message:'Log in to save preferences.'});const {zip,insuranceProvider,insurancePlan}=req.body;res.json({preferences:this.service.savePreferences(req.session.userId,{zip,insuranceProvider,insurancePlan})});};
- logout=(req,res)=>req.session.destroy(err=>err?res.status(500).json({message:'Could not end session'}):res.clearCookie('connect.sid').json({message:'Session ended'}));
-}module.exports=AuthController;
+const { validateSelection } = require('../services/InsuranceCatalog');
+
+// Sessions are cookie sessions (cookie-session): req.session is stored, signed,
+// in the browser cookie. Assigning a new object starts a fresh session and
+// assigning null logs out.
+
+function accountsUnavailable(res, error) {
+  if (error?.code !== 'ACCOUNTS_UNAVAILABLE') return false;
+  res.status(503).json({ message: error.message, accountsAvailable: false });
+  return true;
+}
+
+class AuthController {
+  constructor(service) {
+    this.service = service;
+  }
+
+  register = async (req, res) => {
+    try {
+      await this.service.register(req.body?.email, req.body?.password);
+      res.status(201).json({ message: 'Account created successfully. Please log in.' });
+    } catch (error) {
+      if (accountsUnavailable(res, error)) return;
+      if (isStorageError(error)) return storageError(res);
+      res.status(400).json({ message: error.message });
+    }
+  };
+
+  login = async (req, res) => {
+    try {
+      const user = await this.service.login(req.body?.email, req.body?.password);
+      req.session = { userId: user.id };
+      res.json({
+        message: 'Logged in',
+        accessType: 'Login',
+        email: user.email,
+        preferences: user.preferences
+      });
+    } catch (error) {
+      if (accountsUnavailable(res, error)) return;
+      if (isStorageError(error)) return storageError(res);
+      res.status(401).json({ message: error.message });
+    }
+  };
+
+  guest = (req, res) => {
+    req.session = { accessType: 'Guest', intake: {} };
+    res.json({ message: 'Guest session started', accessType: 'Guest' });
+  };
+
+  me = async (req, res) => {
+    const session = req.session || {};
+    let user = null;
+
+    if (session.userId) {
+      try {
+        user = await this.service.findUser(session.userId);
+      } catch {
+        return storageError(res);
+      }
+      // The account no longer exists: drop the stale login.
+      if (!user) req.session = null;
+    }
+
+    res.json({
+      accessType: user ? 'Login' : (session.accessType === 'Guest' ? 'Guest' : 'None'),
+      email: user?.email || null,
+      preferences: user?.preferences || {},
+      intake: session.intake || {}
+    });
+  };
+
+  save = async (req, res) => {
+    if (!req.session?.userId) {
+      return res.status(401).json({ message: 'Log in to save preferences.' });
+    }
+
+    const { zip = '', insurerId = '', planId = '' } = req.body || {};
+    const selection = validateSelection(String(insurerId).trim(), String(planId).trim());
+    if (!selection.valid) return res.status(400).json({ message: selection.message });
+
+    try {
+      const preferences = await this.service.savePreferences(req.session.userId, {
+        zip: String(zip).trim(),
+        insurerId: String(insurerId).trim(),
+        planId: String(planId).trim()
+      });
+      res.json({ preferences });
+    } catch (error) {
+      if (accountsUnavailable(res, error)) return;
+      if (error.message === 'User not found.') {
+        return res.status(401).json({ message: 'Log in to save preferences.' });
+      }
+      storageError(res);
+    }
+  };
+
+  logout = (req, res) => {
+    req.session = null;
+    res.json({ message: 'Session ended' });
+  };
+}
+
+// Database connection or query failures (anything that isn't a validation message).
+function isStorageError(error) {
+  return Boolean(error?.code) || /ECONN|ETIMEDOUT|ENOTFOUND|connect/i.test(error?.message ?? '');
+}
+
+function storageError(res) {
+  res.status(503).json({ message: 'Account service is temporarily unavailable. Please try again.' });
+}
+
+module.exports = AuthController;

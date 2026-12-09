@@ -1,1 +1,16 @@
-const Provider=require('../models/Provider');const providers=require('../data/demoProviders.json');class ProviderRepository {all(){return providers.map(p=>new Provider(p));} findById(id){return this.all().find(p=>p.id===id);}}module.exports=ProviderRepository;
+const demoProviders = require('../data/demoProviders.json');
+
+class ProviderRepository {
+  all() {
+    return demoProviders.map(provider => ({
+      ...provider,
+      demoProvider: true
+    }));
+  }
+
+  findById(id) {
+    return this.all().find(provider => provider.id === id);
+  }
+}
+
+module.exports = ProviderRepository;
