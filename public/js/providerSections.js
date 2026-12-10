@@ -150,7 +150,7 @@
 
     const wrap = el('div', 'provider-links' + (compact ? ' compact' : ''));
 
-    if (booking) wrap.append(externalLink(booking, 'Book Online', 'button book-online'));
+    if (booking) wrap.append(externalLink(booking, 'Booking Link', 'button book-online'));
     if (profile && profile !== booking) {
       wrap.append(externalLink(
         profile,
@@ -183,8 +183,8 @@
         'p',
         'muted',
         booking
-          ? 'You will book on the provider\'s own website. FindMySpecialist does not schedule appointments.'
-          : 'No verified online booking page yet. The provider page may list how to book.'
+          ? 'Opens the clinic website. No appointment is scheduled through FindMySpecialist.'
+          : 'Visit the clinic website or contact the office for appointment options.'
       ));
     }
 

@@ -37,7 +37,9 @@ The application supports registered users and temporary guest access. A visitor 
 | Matching | Rule-based specialty mapping |
 | Reference Data | JSON catalogs for symptoms, specialties, ZIP coordinates, insurance, and booking links |
 | Authentication | Signed cookie sessions; bcrypt-hashed passwords stored in PostgreSQL (JSON file locally) |
-| Hosting Target | Vercel |
+| Hosting | Vercel |
+| Production Database | Neon PostgreSQL |
+| Automated Testing | Node.js Test Runner, Playwright |
 
 ## Data Sources and Limitations
 
@@ -131,7 +133,7 @@ These files support specialty matching, location searches, insurance filtering, 
 
 ## Adding Booking and Provider Links
 
-NPPES does not include websites, so booking and provider-page links are kept in `src/data/clinicBookingLinks.json`, keyed by practice address. Every provider at that address gets the same links.
+NPPES does not include websites, so booking and provider-page links are kept in `src/data/clinicBookingLinks.json`, keyed by practice address. Links require an exact normalized practice address and a compatible specialty when a specialty restriction is configured.
 
 ```json
 "1215 TOWN CENTRE DR|STE 200|EAGAN|MN|55123": {
@@ -145,15 +147,15 @@ NPPES does not include websites, so booking and provider-page links are kept in 
 ```
 
 - **Key:** `street|suite|city|state|zip`. Write it the way NPPES shows the address; `SUITE`/`STE`/`#`, `STREET`/`ST`, `NORTH`/`N`, a suite inside the street line, and floor numbers are all normalized (see `src/services/PracticeAddress.js`).
-- **Suite fallback:** if a provider's record has no suite (or a different one), the link is still used when only one clinic is listed for that building.
+- **Address matching:** exact normalized addresses are required. Missing or different suites do not inherit another clinic's links.
 - **Verification:** a button appears only when its `...Verified` flag is `true` and the URL is `https://`. Before setting a flag to `true`, open the page and confirm it is the right clinic and address and, for `bookingUrl`, that it actually leads to booking.
-- Run `npm test` after editing; a test checks that every entry is well formed.
+- Run `npm run audit:data` and `npm test` after editing. Structural validation does not establish external source accuracy.
 
 ## Installation and Local Setup
 
 ### Requirements
 
-- Node.js
+- Node.js 24.x
 - npm
 - Internet connection for NPPES and ArcGIS requests
 
@@ -187,15 +189,11 @@ Open the localhost URL displayed in your terminal, commonly:
 
 ### 5. Development Mode
 
-If supported by your branch:
-
 ```bash
 npm run dev
 ```
 
 ### 6. Run Tests
-
-If the test script is available:
 
 ```bash
 npm test
@@ -205,7 +203,9 @@ npm test
 
 ## Deployment to Vercel
 
-Vercel is the intended deployment platform for FindMySpecialist.
+FindMySpecialist is deployed on Vercel with Neon PostgreSQL account storage.
+
+Live demonstration: https://find-my-specialist1-j7hx.vercel.app/
 
 ### How sessions and accounts work
 
@@ -225,7 +225,7 @@ If the app runs on Vercel **without** `DATABASE_URL`, Register and Log In return
 
 ### Setting up Neon Postgres on Vercel
 
-1. In the Vercel dashboard, open the project → **Storage** → **Create Database** → choose **Neon** (Postgres) → create it and **connect it to this project** (all environments).
+1. In the Vercel dashboard, open the project → **Storage** → **Create Database** → choose **Neon** (Postgres) → create it and **connect it to this project**. Keep production and testing databases separate.
 2. Check **Settings → Environment Variables**: `DATABASE_URL` (or `POSTGRES_URL`) should now be listed.
 3. Add `SESSION_SECRET` there as well.
 4. **Redeploy** (Deployments → ⋯ → Redeploy) so the new variables are picked up.
@@ -236,7 +236,7 @@ Any PostgreSQL host works (Neon, Supabase, Render Postgres, …); just set `DATA
 ### Running the account tests against Postgres
 
 ```bash
-TEST_DATABASE_URL=postgres://user:password@host/dbname npm test
+npm run test:postgres
 ```
 
 Without `TEST_DATABASE_URL`, the Postgres tests are skipped and the JSON-file tests still run.
@@ -318,3 +318,43 @@ session transitions. API responses use Cache-Control: no-store.
 Signed cookies are not encrypted. Server-side revocation of copied
 cookies and comprehensive cross-tab isolation remain limitations.
 This educational application is not certified for clinical use.
+
+
+## Current Application Features
+
+- Automatic provider search after specialty matching.
+- Paginated results with 12 providers per page.
+- Recommended, nearest, alphabetical and booking-link sorting.
+- Flexible and strict published-insurance filtering.
+- Account dashboard and saved insurance preferences.
+- Responsive desktop and mobile layouts.
+- External Booking Link, Clinic Website, Provider Profile and Call Office actions.
+- Emergency symptom handling and workflow recovery.
+- Authenticated searches that preserve the user's session.
+
+## Technical Documentation
+
+- [System Architecture](docs/ARCHITECTURE.md)
+- [API Reference](docs/API.md)
+- [Database Configuration](docs/DATABASE.md)
+- [Testing and Quality Assurance](docs/TESTING.md)
+- [Deployment and Rollback](docs/DEPLOYMENT.md)
+- [Known Limitations](docs/KNOWN_LIMITATIONS.md)
+
+## Testing Summary
+
+Latest regression run: December 10, 2026.
+
+| Test category | Result |
+| --- | --- |
+| Backend regression tests | 93 passed |
+| Playwright browser tests | 58 passed |
+| PostgreSQL integration tests | 15 passed in an earlier isolated database run |
+| Live specialty searches | 7 of 7 passed in the preceding live run |
+| Catalog audit | 0 errors, 0 warnings |
+
+PostgreSQL tests require an isolated local test database and
+TEST_DATABASE_URL. They are skipped when that configuration is absent.
+
+The automated tests do not establish clinical validity, complete
+manual acceptance, or external appointment availability.

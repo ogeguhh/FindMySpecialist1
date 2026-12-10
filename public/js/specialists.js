@@ -81,7 +81,7 @@ async function initialize() {
 
   strictLabel.append(
     strictInsurance,
-    document.createTextNode(' Only show published insurance matches')
+    document.createTextNode(' Only show providers with matching published insurance information')
   );
 
   strictLabel.className = 'checkbox-option';
@@ -188,7 +188,7 @@ async function initialize() {
     ['recommended', 'Recommended'],
     ['distance', 'Nearest first'],
     ['name', 'Name A–Z'],
-    ['booking', 'Online booking first']
+    ['booking', 'Booking links first']
   ]) {
     const option = document.createElement('option');
     option.value = value;
@@ -505,11 +505,21 @@ async function initialize() {
       const summary = result.insuranceSummary;
       const total = result.totalResults ?? result.results.length;
 
-      let notice = `${total} provider(s) found.`;
+      let notice = `${total} ${total === 1 ? 'provider' : 'providers'} found.`;
 
       if (filters.insurerId && summary) {
-        notice += ` ${summary.publishedMatches} published matches; ` +
-          `${summary.coverageUnconfirmed} require coverage confirmation.`;
+        if (summary.publishedMatches === 0) {
+          notice += ' No published insurance matches are available for your selection.';
+        } else {
+          notice += ` ${summary.publishedMatches} match the published insurance listings.`;
+        }
+
+        if (summary.coverageUnconfirmed > 0) {
+          notice += ` Coverage is unconfirmed for ${summary.coverageUnconfirmed} providers.`;
+          notice += ' This does not mean they reject your insurance.';
+        }
+
+        notice += ' Confirm coverage with your insurer or clinic.';
       }
 
       showMessage(notice);
@@ -557,6 +567,10 @@ async function initialize() {
     updatePlans();
     $('results').replaceChildren();
     showMessage('');
+
+    if (form.checkValidity()) {
+      form.requestSubmit();
+    }
   });
 
   $('savePrefs').addEventListener('click', async () => {

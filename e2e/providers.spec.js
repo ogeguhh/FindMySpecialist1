@@ -218,7 +218,7 @@ test('flexible insurance search retains unconfirmed providers', async ({ page })
   expect(requests[1].strictInsurance).toBe(false);
 
   await expect(page.locator('#message')).toContainText(
-    '25 require coverage confirmation'
+    'Coverage is unconfirmed for 25 providers'
   );
 });
 
@@ -255,7 +255,7 @@ test('search filters survive page reload', async ({ page }) => {
   await page.locator('#searchForm button[type="submit"]').click();
 
   await expect(page.locator('#message')).toContainText(
-    '25 require coverage confirmation'
+    'Coverage is unconfirmed for 25 providers'
   );
 
   await page.reload();
@@ -338,7 +338,7 @@ test('provider profile URLs contain no insurance or specialty information', asyn
   await page.locator('#searchForm button[type="submit"]').click();
 
   await expect(page.locator('#message')).toContainText(
-    '25 require coverage confirmation'
+    'Coverage is unconfirmed for 25 providers'
   );
 
   const href = await page.locator('.provider')

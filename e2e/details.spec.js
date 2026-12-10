@@ -68,7 +68,7 @@ test('verified appointment link opens safely', async ({ page }) => {
   await openProfile(page);
 
   const booking = page.getByRole('link', {
-    name: /Book Online/
+    name: /Booking Link/
   });
 
   await expect(booking).toHaveAttribute(
@@ -114,7 +114,7 @@ test('unverified booking links are hidden', async ({ page }) => {
   await expect(page.locator('#providerDetails h2')).toBeVisible();
 
   await expect(page.getByRole('link', {
-    name: /Book Online/
+    name: /Booking Link/
   })).toHaveCount(0);
 });
 
@@ -127,7 +127,7 @@ test('unsafe booking and website URLs are rejected', async ({ page }) => {
   await expect(page.locator('#providerDetails h2')).toBeVisible();
 
   await expect(page.getByRole('link', {
-    name: /Book Online/
+    name: /Booking Link/
   })).toHaveCount(0);
 
   await expect(page.getByRole('link', {
