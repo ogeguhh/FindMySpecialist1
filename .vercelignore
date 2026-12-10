@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+storage/
+tests/
+e2e/
+test-results/
+playwright-report/
+playwright.config.js
+data-imports/
+coverage/
+*.log
+.DS_Store
