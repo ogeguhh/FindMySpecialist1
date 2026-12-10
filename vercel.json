@@ -1,9 +1,3 @@
 {
-  "framework": "express",
-  "functions": {
-    "server.js": {
-      "includeFiles": "db/**",
-      "maxDuration": 60
-    }
-  }
+  "framework": "express"
 }

@@ -1,7 +1,10 @@
 
 const Application = require('./src/Application');
 
-const app = new Application().app;
+const express = require('express');
+
+const app = express();
+app.use(new Application().app);
 
 if (require.main === module) {
   const port = Number(process.env.PORT || 3000);
