@@ -11,7 +11,8 @@
     "audit:data": "node scripts/auditCatalogs.js",
     "import:clinics": "node scripts/importClinics.js",
     "test:e2e": "playwright test",
-    "test:postgres": "node --test tests/postgres.test.js"
+    "test:postgres": "node --test tests/postgres.test.js",
+    "test:live": "node scripts/liveProviderSmoke.js"
   },
   "engines": {
     "node": ">=18"

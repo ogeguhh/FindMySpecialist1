@@ -307,14 +307,14 @@ class SpecialistService {
     }
 
     const providers = [...providersById.values()];
-    const mileageByAddress = new Map();
+    const mileageByZip = new Map();
 
     const located = await Promise.all(
       providers.map(async provider => {
-        const key = practiceAddressKey(provider);
+        const key = `${provider.state}:${provider.zip}`;
 
-        if (!mileageByAddress.has(key)) {
-          mileageByAddress.set(
+        if (!mileageByZip.has(key)) {
+          mileageByZip.set(
             key,
             this.distanceService.milesBetweenAddresses(
               origin,
@@ -326,7 +326,7 @@ class SpecialistService {
         let distanceMiles;
 
         try {
-          distanceMiles = await mileageByAddress.get(key);
+          distanceMiles = await mileageByZip.get(key);
         } catch {
           return null;
         }
