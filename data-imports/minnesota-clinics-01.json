@@ -1,0 +1,232 @@
+[
+  {
+    "clinic": "Dermatology Consultants — Eagan",
+    "address": {
+      "street": "1215 TOWN CENTRE DR",
+      "suite": "STE 200",
+      "city": "EAGAN",
+      "state": "MN",
+      "zip": "55123"
+    },
+    "bookingUrl": "https://dermatologyconsultants.com/appointments/",
+    "bookingVerified": true,
+    "providerUrl": "https://dermatologyconsultants.com/our-locations/",
+    "providerVerified": true,
+    "sourceUrl": "https://dermatologyconsultants.com/our-locations/",
+    "insuranceSourceUrl": "https://dermatologyconsultants.com/for-patients/",
+    "dateChecked": "2026-12-09",
+    "insurance": [
+      {
+        "insurerId": "blue_cross_blue_shield_mn",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "healthpartners",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medica",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medicare",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medicaid",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "clinic": "Dermatology Consultants — St Paul",
+    "address": {
+      "street": "2270 FORD PKWY",
+      "suite": "STE 102",
+      "city": "ST PAUL",
+      "state": "MN",
+      "zip": "55116"
+    },
+    "bookingUrl": "https://dermatologyconsultants.com/appointments/",
+    "bookingVerified": true,
+    "providerUrl": "https://dermatologyconsultants.com/our-locations/",
+    "providerVerified": true,
+    "sourceUrl": "https://dermatologyconsultants.com/our-locations/",
+    "insuranceSourceUrl": "https://dermatologyconsultants.com/for-patients/",
+    "dateChecked": "2026-12-09",
+    "insurance": [
+      {
+        "insurerId": "blue_cross_blue_shield_mn",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "healthpartners",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medica",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medicare",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medicaid",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "clinic": "Dermatology Consultants — Woodbury",
+    "address": {
+      "street": "576 BIELENBERG DR",
+      "suite": "STE 200",
+      "city": "WOODBURY",
+      "state": "MN",
+      "zip": "55125"
+    },
+    "bookingUrl": "https://dermatologyconsultants.com/appointments/",
+    "bookingVerified": true,
+    "providerUrl": "https://dermatologyconsultants.com/our-locations/",
+    "providerVerified": true,
+    "sourceUrl": "https://dermatologyconsultants.com/our-locations/",
+    "insuranceSourceUrl": "https://dermatologyconsultants.com/for-patients/",
+    "dateChecked": "2026-12-09",
+    "insurance": [
+      {
+        "insurerId": "blue_cross_blue_shield_mn",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "healthpartners",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medica",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medicare",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medicaid",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "clinic": "Dermatology Consultants — Vadnais Heights",
+    "address": {
+      "street": "3555 WILLOW LAKE BLVD",
+      "suite": "STE 240",
+      "city": "VADNAIS HEIGHTS",
+      "state": "MN",
+      "zip": "55110"
+    },
+    "bookingUrl": "https://dermatologyconsultants.com/appointments/",
+    "bookingVerified": true,
+    "providerUrl": "https://dermatologyconsultants.com/our-locations/",
+    "providerVerified": true,
+    "sourceUrl": "https://dermatologyconsultants.com/our-locations/",
+    "insuranceSourceUrl": "https://dermatologyconsultants.com/for-patients/",
+    "dateChecked": "2026-12-09",
+    "insurance": [
+      {
+        "insurerId": "blue_cross_blue_shield_mn",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "healthpartners",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medica",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medicare",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      },
+      {
+        "insurerId": "medicaid",
+        "exactPlanName": null,
+        "networkStatus": "in",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "clinic": "Dermatology Specialists — Edina",
+    "address": {
+      "street": "3316 W 66TH ST",
+      "suite": "STE 120",
+      "city": "EDINA",
+      "state": "MN",
+      "zip": "55435"
+    },
+    "bookingUrl": null,
+    "bookingVerified": false,
+    "providerUrl": "https://www.dermspecpa.com/contact/",
+    "providerVerified": true,
+    "sourceUrl": "https://www.dermspecpa.com/contact/",
+    "dateChecked": "2026-12-09",
+    "insurance": []
+  },
+  {
+    "clinic": "Dermatology Specialists — Eden Prairie",
+    "address": {
+      "street": "775 PRAIRIE CENTER DR",
+      "suite": "STE 370",
+      "city": "EDEN PRAIRIE",
+      "state": "MN",
+      "zip": "55344"
+    },
+    "bookingUrl": null,
+    "bookingVerified": false,
+    "providerUrl": "https://www.dermspecpa.com/contact/",
+    "providerVerified": true,
+    "sourceUrl": "https://www.dermspecpa.com/contact/",
+    "dateChecked": "2026-12-09",
+    "insurance": []
+  }
+]

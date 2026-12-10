@@ -59,14 +59,6 @@ class IntakeController {
       symptoms
     };
 
-    if (req.session) {
-      req.session.intake = {
-        ...(req.session.intake || {}),
-        ...intake,
-        evaluationStatus: symptomResult.status
-      };
-    }
-
     return res.status(200).json({
       valid: true,
       status: 'Ready',

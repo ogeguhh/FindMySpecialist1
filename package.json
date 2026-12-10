@@ -7,15 +7,25 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "audit:data": "node scripts/auditCatalogs.js",
+    "import:clinics": "node scripts/importClinics.js",
+    "test:e2e": "playwright test",
+    "test:postgres": "node --test tests/postgres.test.js",
+    "test:live": "node scripts/liveProviderSmoke.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": "24.x"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cookie-session": "^2.1.1",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^9.0.0",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
   }
 }

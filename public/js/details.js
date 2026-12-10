@@ -10,6 +10,11 @@ async function requestJson(url) {
 
   const data = await response.json();
 
+  if (response.status === 401 &&
+      !url.startsWith('/api/auth/')) {
+    FmsSession.expired();
+  }
+
   if (!response.ok) {
     throw new Error(
       data.error || data.message || 'Request failed.'
@@ -28,6 +33,8 @@ function appendText(parent, tag, text) {
 
 async function initialize() {
   const auth = await requestJson('/api/auth/me');
+  FmsSession.sync(auth);
+  FmsSession.navigation(auth);
 
   if (!['Guest', 'Login'].includes(auth.accessType)) {
     location.replace('/index.html?authRequired=1');
@@ -43,9 +50,19 @@ async function initialize() {
     );
   }
 
+  let filters = {};
+
+  try {
+    filters = JSON.parse(
+      sessionStorage.getItem('filters') || '{}'
+    ) || {};
+  } catch {
+    filters = {};
+  }
+
   const selection = new URLSearchParams({
-    insurerId: params.get('insurerId') || '',
-    planId: params.get('planId') || ''
+    insurerId: filters.insurerId || '',
+    planId: filters.planId || ''
   });
 
   const provider = await requestJson(
@@ -54,13 +71,23 @@ async function initialize() {
 
   const details = $('providerDetails');
 
+  appendText(
+    details,
+    'h2',
+    provider.name || 'Medical provider'
+  );
+
+  appendText(
+    details,
+    'p',
+    provider.specialty || 'Specialty unavailable'
+  ).className = 'profile-specialty';
+
   for (const [label, value] of [
-    ['Name', provider.name],
-    ['Specialty', provider.specialty],
     ['Clinic', provider.clinic],
     [
       'Location',
-      [provider.location, provider.zip]
+      [provider.street, provider.suite, provider.location, provider.zip]
         .filter(Boolean)
         .join(' ')
     ],
@@ -79,11 +106,7 @@ async function initialize() {
   // Book Online / Provider Page buttons.
   ProviderSections.appendProviderLinks(details, provider);
 
-  const backParams = new URLSearchParams(params);
-  backParams.delete('id');
-
-  $('backToResults').href =
-    `/specialists.html?${backParams}`;
+  $('backToResults').href = '/specialists.html';
 }
 
 initialize().catch(error => {

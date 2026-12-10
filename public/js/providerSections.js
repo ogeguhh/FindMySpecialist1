@@ -5,7 +5,11 @@
     if (typeof url !== 'string') return null;
     try {
       const parsed = new URL(url);
-      return parsed.protocol === 'https:' ? parsed.href : null;
+      return parsed.protocol === 'https:' &&
+        !parsed.username &&
+        !parsed.password &&
+        !['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
+        ? parsed.href : null;
     } catch {
       return null;
     }
@@ -38,10 +42,22 @@
       group => group && group.insurer
     );
     const notes = (provider.insuranceNotes ?? []).filter(note => note && note.text);
-    if (!insurers.length && !notes.length) return null;
+    if (!insurers.length && !notes.length) {
+      const section = el('section', 'accepted-insurance');
+      section.append(el('strong', null, 'Insurance Information'));
+      section.append(el(
+        'p',
+        'muted',
+        provider.insuranceStatus === 'Listed as out of network'
+          ? 'Published information lists this selection as out of network.'
+          : 'Coverage information unavailable. Confirm with your insurer.'
+      ));
+      parent.append(section);
+      return section;
+    }
 
     const section = el('section', 'accepted-insurance' + (compact ? ' compact' : ''));
-    section.append(el(compact ? 'strong' : 'h3', null, 'Accepted Insurance'));
+    section.append(el(compact ? 'strong' : 'h3', null, 'Published Insurance Information'));
 
     // If every insurer was checked against the same page, show that source once.
     const allSources = insurers.flatMap(group => group.sources ?? []);
@@ -56,7 +72,7 @@
         item.append(el(
           'span',
           'plans',
-          group.plans?.length ? group.plans.join(', ') : 'In network (plans not specified)'
+          group.plans?.length ? group.plans.join(', ') : 'Insurer listed (exact plans not verified)'
         ));
 
         if (!compact && !sharedSource) {
@@ -103,7 +119,14 @@
     }
 
     // Only meaningful when the visitor filtered by an insurer.
-    if (provider.insuranceStatus && /plan|insurer|network/i.test(provider.insuranceStatus)) {
+    if (provider.insuranceStatus === 'Insurance information unavailable') {
+      section.append(el(
+        'p',
+        'muted insurance-status',
+        'Coverage for your selection is unconfirmed. Confirm with your insurer.'
+      ));
+    } else if (provider.insuranceStatus &&
+        /plan|insurer|network/i.test(provider.insuranceStatus)) {
       section.append(el('p', 'muted insurance-status', provider.insuranceStatus));
     }
 
@@ -129,12 +152,32 @@
 
     if (booking) wrap.append(externalLink(booking, 'Book Online', 'button book-online'));
     if (profile && profile !== booking) {
-      wrap.append(externalLink(profile, 'Provider Page', 'button secondary-link'));
+      wrap.append(externalLink(
+        profile,
+        provider.providerPageType === 'provider'
+          ? 'Provider Profile' : 'Clinic Website',
+        'button secondary-link'
+      ));
+    }
+
+    const phone = String(provider.phone || '').replace(/[^0-9]/g, '');
+
+    if (phone.length === 10 ||
+        (phone.length === 11 && phone.startsWith('1'))) {
+      const call = el('a', 'button secondary-link', 'Call Office');
+      call.href = 'tel:+' + (phone.length === 10 ? '1' : '') + phone;
+      wrap.append(call);
     }
 
     if (!booking && !profile) {
-      if (compact) return null;
-      wrap.append(el('p', 'muted', 'No verified online booking link for this provider yet. Call the office to book.'));
+      if (compact && !wrap.children.length) return null;
+      wrap.append(el(
+        'p',
+        'muted',
+        wrap.querySelector('a[href^="tel:"]')
+          ? 'No verified online booking link. Call the office to ask about appointments.'
+          : 'No verified online booking link or usable office phone number is available.'
+      ));
     } else if (!compact) {
       wrap.append(el(
         'p',

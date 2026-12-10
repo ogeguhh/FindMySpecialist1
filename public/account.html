@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>My account | FindMySpecialist</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/index.html">
+      <span class="brand-icon" aria-hidden="true">+</span>
+      <span>FindMy<span class="brand-accent">Specialist</span></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="/index.html">Home</a>
+      <a href="/intake.html">Symptoms</a>
+      <a href="/match.html">Match</a>
+      <a href="/specialists.html">Find</a>
+      <a href="/login.html">Login</a>
+      <a href="/signup.html">Sign Up</a>
+    </nav>
+  </header>
+
+  
+<main id="main-content">
+
+<section class="account-layout">
+
+  <div class="page-heading">
+    <div class="eyebrow">Your personal dashboard</div>
+    <h2>My account</h2>
+    <p>Manage your account and healthcare search preferences.</p>
+  </div>
+
+  <div id="message" role="status" aria-live="polite"></div>
+
+  <div id="accountContent" hidden>
+
+    <section class="panel">
+      <div class="account-profile">
+        <div class="account-avatar" id="accountAvatar"
+          aria-hidden="true">U</div>
+
+        <div>
+          <h3>Account information</h3>
+          <p id="accountEmail" class="muted"></p>
+          <span class="account-tag">Registered account</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="account-grid">
+
+      <section class="panel">
+        <h3>Insurance preferences</h3>
+        <p class="muted">
+          Save your preferred insurer and plan for future searches.
+        </p>
+
+        <form id="preferencesForm">
+          <label for="accountInsurer">Insurance provider</label>
+          <select id="accountInsurer"></select>
+
+          <label for="accountPlan">Insurance plan</label>
+          <select id="accountPlan"></select>
+
+          <div class="button-row">
+            <button type="submit">Save preferences</button>
+
+            <button type="button" class="secondary"
+              id="resetPreferences">Remove preferences</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h3>Find your next specialist</h3>
+        <p class="muted">
+          Start a new search using your saved insurance preferences.
+        </p>
+
+        <button type="button" id="newSearch">
+          Start a new search
+        </button>
+
+        <hr class="account-divider">
+
+        <h3>Your privacy</h3>
+        <p class="muted">
+          Symptoms and location are not saved as permanent
+          account preferences. Temporary search information
+          may remain in your browser during your session.
+        </p>
+
+        <button type="button" class="secondary"
+          id="clearSearchData">Clear temporary search data</button>
+      </section>
+
+    </div>
+
+    <section class="panel account-security">
+      <div>
+        <h3>Account session</h3>
+        <p class="muted">End your current signed-in session.</p>
+      </div>
+
+      <button type="button" class="danger-button"
+        id="accountLogout">Log out</button>
+    </section>
+
+  </div>
+</section>
+
+</main>
+<footer>
+
+    <strong>FindMySpecialist</strong>
+    <p>Helping you explore your healthcare options.</p>
+    <small>Educational tool. Not medical advice.
+    Insurance coverage and appointment availability require confirmation.</small>
+  
+</footer>
+<script src="/js/session.js"></script>
+<script src="/js/account.js"></script>
+</body>
+</html>

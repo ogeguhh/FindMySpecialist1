@@ -72,10 +72,24 @@ class ProviderController {
         address,
         maxDistance,
         insurerId,
-        planId
+        planId,
+        strictInsurance: req.body.strictInsurance === true
       });
       return res.json({
         results,
+        totalResults: results.length,
+        insuranceSummary: {
+          publishedMatches: insurerId ? results.filter(provider =>
+            provider.insuranceStatus === 'Exact plan listed' ||
+            (!planId && provider.insuranceStatus ===
+              'Insurer listed · Exact plan not verified')
+          ).length : null,
+          coverageUnconfirmed: insurerId ? results.filter(provider =>
+            provider.insuranceStatus !== 'Exact plan listed' &&
+            (planId || provider.insuranceStatus !==
+              'Insurer listed · Exact plan not verified')
+          ).length : null
+        },
         noResultsMessage: results.length === 0 && insurerId
           ? (planId
             ? 'No providers with a published match for this insurance plan.'

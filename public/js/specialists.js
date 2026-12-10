@@ -10,6 +10,11 @@ async function requestJson(url, options = {}) {
 
   const data = await response.json();
 
+  if (response.status === 401 &&
+      !url.startsWith('/api/auth/')) {
+    FmsSession.expired();
+  }
+
   if (!response.ok) {
     throw new Error(data.error || data.message || 'Request failed.');
   }
@@ -52,6 +57,8 @@ function appendText(parent, tag, text) {
 
 async function initialize() {
   const auth = await requestJson('/api/auth/me');
+  FmsSession.sync(auth);
+  FmsSession.navigation(auth);
 
   if (!['Guest', 'Login'].includes(auth.accessType)) {
     location.replace('/index.html?authRequired=1');
@@ -64,6 +71,21 @@ async function initialize() {
   );
 
   const form = $('searchForm');
+  $('savePrefs').hidden = auth.accessType !== 'Login';
+
+  const strictLabel = document.createElement('label');
+  const strictInsurance = document.createElement('input');
+
+  strictInsurance.type = 'checkbox';
+  strictInsurance.id = 'strictInsurance';
+
+  strictLabel.append(
+    strictInsurance,
+    document.createTextNode(' Only show published insurance matches')
+  );
+
+  strictLabel.className = 'checkbox-option';
+  $('advancedFilters').append(strictLabel);
   const insurerInput = $('insurerId');
   const planInput = $('planId');
   const selectedParams = new URLSearchParams(location.search);
@@ -153,6 +175,94 @@ async function initialize() {
     planInput.value = initial.planId || '';
   }
 
+  let currentPage = 1;
+  let latestResults = null;
+
+  const sortLabel = document.createElement('label');
+  sortLabel.textContent = 'Sort providers';
+
+  const sortSelect = document.createElement('select');
+  sortSelect.id = 'providerSort';
+
+  for (const [value, label] of [
+    ['recommended', 'Recommended'],
+    ['distance', 'Nearest first'],
+    ['name', 'Name A–Z'],
+    ['booking', 'Online booking first']
+  ]) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    sortSelect.append(option);
+  }
+
+  sortLabel.append(sortSelect);
+  $('sortContainer').append(sortLabel);
+
+  function sortedResults(results) {
+    const sorted = [...results];
+
+    switch (sortSelect.value) {
+      case 'distance':
+        return sorted.sort((a, b) =>
+          a.distanceMiles - b.distanceMiles
+        );
+
+      case 'name':
+        return sorted.sort((a, b) =>
+          a.name.localeCompare(b.name)
+        );
+
+      case 'booking':
+        return sorted.sort((a, b) =>
+          Number(b.bookingVerified === true) -
+          Number(a.bookingVerified === true) ||
+          a.distanceMiles - b.distanceMiles
+        );
+
+      default:
+        return sorted;
+    }
+  }
+
+  function readFilters() {
+    try {
+      return JSON.parse(
+        sessionStorage.getItem('filters') || '{}'
+      ) || {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveFilters() {
+    sessionStorage.setItem('filters', JSON.stringify({
+      city: $('city').value,
+      state: $('state').value,
+      zip: $('zip').value,
+      maxDistance: $('maxDistance').value,
+      insurerId: insurerInput.value,
+      planId: planInput.value,
+      strictInsurance: strictInsurance.checked,
+      sort: sortSelect.value
+    }));
+  }
+
+  sortSelect.addEventListener('change', () => {
+    saveFilters();
+    currentPage = 1;
+
+    if (latestResults) {
+      renderResults(
+        latestResults.results,
+        latestResults.notice,
+        latestResults.filters,
+        latestResults.specialties
+      );
+    }
+  });
+  const pageSize = 12;
+
   function renderResults(
     results,
     notice,
@@ -169,20 +279,58 @@ async function initialize() {
         notice ||
           'No providers matched this specialty and distance.'
       );
+      appendText(
+        root,
+        'p',
+        'Try increasing your search distance or removing insurance restrictions.'
+      );
+
       return;
     }
 
-    for (const provider of results) {
+    const totalPages = Math.ceil(results.length / pageSize);
+    currentPage = Math.min(Math.max(currentPage, 1), totalPages);
+
+    const start = (currentPage - 1) * pageSize;
+    const visible = sortedResults(results)
+      .slice(start, start + pageSize);
+
+    appendText(
+      root,
+      'p',
+      `Showing ${start + 1}–${start + visible.length} of ${results.length} providers`
+    );
+
+    for (const provider of visible) {
       const card = document.createElement('article');
       card.className = 'provider';
 
-      appendText(card, 'strong', provider.name);
+      const profileHeader = document.createElement('div');
+      profileHeader.className = 'provider-card-header';
+
+      const avatar = document.createElement('div');
+      avatar.className = 'provider-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = provider.name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(part => part[0].toUpperCase())
+        .join('');
+
+      const identity = document.createElement('div');
+      identity.className = 'provider-identity';
+
+      appendText(identity, 'h3', provider.name);
+      appendText(identity, 'p', provider.specialty || 'Medical provider');
+
+      profileHeader.append(avatar, identity);
+      card.append(profileHeader);
 
       appendText(
         card,
         'p',
         [
-          provider.specialty,
           provider.clinic,
           [provider.location, provider.zip]
             .filter(Boolean)
@@ -207,21 +355,13 @@ async function initialize() {
       ProviderSections.appendAcceptedInsurance(card, provider, { compact: true });
 
       const detailParams = new URLSearchParams({
-        id: provider.id,
-        insurerId: filters.insurerId,
-        planId: filters.planId
+        id: provider.id
       });
-
-      if (specialties.length) {
-        detailParams.set(
-          'specialties',
-          specialties.join(',')
-        );
-      }
 
       const detailsLink = document.createElement('a');
       detailsLink.href = `/details.html?${detailParams}`;
-      detailsLink.textContent = 'View Details';
+      detailsLink.textContent = 'View provider profile';
+      detailsLink.className = 'button outline';
       card.append(detailsLink);
 
       // Verified booking page and/or provider page; nothing when neither exists.
@@ -229,16 +369,59 @@ async function initialize() {
 
       root.append(card);
     }
+
+    if (totalPages > 1) {
+      const pagination = document.createElement('div');
+      pagination.className = 'button-row pagination';
+
+      const previous = document.createElement('button');
+      previous.type = 'button';
+      previous.textContent = 'Previous';
+      previous.disabled = currentPage === 1;
+
+      previous.onclick = () => {
+        currentPage--;
+        renderResults(results, notice, filters, specialties);
+        root.scrollIntoView({ behavior: 'smooth' });
+      };
+
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.textContent = 'Next';
+      next.disabled = currentPage === totalPages;
+
+      next.onclick = () => {
+        currentPage++;
+        renderResults(results, notice, filters, specialties);
+        root.scrollIntoView({ behavior: 'smooth' });
+      };
+
+      pagination.append(previous);
+      appendText(
+        pagination,
+        'span',
+        `Page ${currentPage} of ${totalPages}`
+      );
+      pagination.append(next);
+      root.append(pagination);
+    }
   }
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
 
+    if (form.querySelector('button[type="submit"]').disabled) return;
     if (!form.reportValidity()) return;
 
-    const specialties = JSON.parse(
-      sessionStorage.getItem('specialties') || '[]'
-    );
+    let specialties = [];
+
+    try {
+      specialties = JSON.parse(
+        sessionStorage.getItem('specialties') || '[]'
+      );
+    } catch {
+      sessionStorage.removeItem('specialties');
+    }
 
     if (
       !Array.isArray(specialties) ||
@@ -255,9 +438,47 @@ async function initialize() {
       'button[type="submit"]'
     );
 
+    const originalButtonText = button.textContent;
+    const lockedControls = [
+      ...form.querySelectorAll('input, select, button'),
+      sortSelect
+    ].filter(control => !control.disabled);
+
+    const submittedFilters = {
+      city: $('city').value.trim(),
+      state: $('state').value.trim().toUpperCase(),
+      zip: $('zip').value.trim(),
+      maxDistance: $('maxDistance').value,
+      insurerId: insurerInput.value,
+      planId: planInput.value,
+      strictInsurance: strictInsurance.checked,
+      sort: sortSelect.value
+    };
+
+    for (const control of lockedControls) {
+      control.disabled = true;
+    }
+
     button.disabled = true;
-    showMessage('Searching providers…');
+    currentPage = 1;
+    latestResults = null;
+    button.textContent = 'Searching…';
+    form.setAttribute('aria-busy', 'true');
+
+    showMessage('Searching public provider directories. This may take a moment…');
     $('results').replaceChildren();
+
+    const loading = document.createElement('div');
+    loading.className = 'search-loading';
+
+    for (let i = 0; i < 3; i++) {
+      const skeleton = document.createElement('div');
+      skeleton.className = 'skeleton-card';
+      skeleton.setAttribute('aria-hidden', 'true');
+      loading.append(skeleton);
+    }
+
+    $('results').append(loading);
 
     try {
       const filters = {
@@ -275,12 +496,35 @@ async function initialize() {
             zip: $('zip').value.trim(),
             maxDistance: $('maxDistance').value,
             specialties,
+            strictInsurance: strictInsurance.checked,
             ...filters
           })
         }
       );
 
-      showMessage('');
+      const summary = result.insuranceSummary;
+      const total = result.totalResults ?? result.results.length;
+
+      let notice = `${total} provider(s) found.`;
+
+      if (filters.insurerId && summary) {
+        notice += ` ${summary.publishedMatches} published matches; ` +
+          `${summary.coverageUnconfirmed} require coverage confirmation.`;
+      }
+
+      showMessage(notice);
+
+      latestResults = {
+        results: result.results,
+        notice: result.noResultsMessage,
+        filters,
+        specialties
+      };
+
+      sessionStorage.setItem(
+        'filters',
+        JSON.stringify(submittedFilters)
+      );
 
       renderResults(
         result.results,
@@ -289,14 +533,27 @@ async function initialize() {
         specialties
       );
     } catch (error) {
+      $('results').replaceChildren();
       showMessage(error.message, 'error');
     } finally {
+      for (const control of lockedControls) {
+        control.disabled = false;
+      }
+
       button.disabled = false;
+      button.textContent = originalButtonText;
+      form.removeAttribute('aria-busy');
     }
   });
 
   $('clearFilters').addEventListener('click', () => {
     insurerInput.value = '';
+    planInput.value = '';
+    strictInsurance.checked = false;
+    sortSelect.value = 'recommended';
+    latestResults = null;
+    currentPage = 1;
+    sessionStorage.removeItem('filters');
     updatePlans();
     $('results').replaceChildren();
     showMessage('');
@@ -313,12 +570,54 @@ async function initialize() {
       });
 
       showMessage(
-        'Insurance preferences saved. Your state and ZIP are not saved.'
+        'Insurance preferences saved. Your location is not stored in your account.'
       );
     } catch (error) {
       showMessage(error.message, 'error');
     }
   });
+  // Restore filters when returning from provider details.
+  const saved = readFilters();
+
+  for (const field of ['city', 'state', 'zip', 'maxDistance']) {
+    if (typeof saved[field] === 'string') {
+      $(field).value = saved[field];
+    }
+  }
+
+  if (typeof saved.insurerId === 'string') {
+    insurerInput.value = saved.insurerId;
+    updatePlans();
+
+    if (typeof saved.planId === 'string') {
+      planInput.value = saved.planId;
+    }
+  }
+
+  strictInsurance.checked = saved.strictInsurance === true;
+
+  if (['recommended', 'distance', 'name', 'booking'].includes(saved.sort)) {
+    sortSelect.value = saved.sort;
+  }
+
+  // Automatically search after a completed symptom match.
+  let matchedSpecialties = [];
+
+  try {
+    matchedSpecialties = JSON.parse(
+      sessionStorage.getItem('specialties') || '[]'
+    );
+  } catch {
+    sessionStorage.removeItem('specialties');
+  }
+
+  if (
+    Array.isArray(matchedSpecialties) &&
+    matchedSpecialties.length &&
+    form.checkValidity()
+  ) {
+    form.requestSubmit();
+  }
 }
 
 initialize().catch(

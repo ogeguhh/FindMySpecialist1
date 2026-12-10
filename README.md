@@ -211,7 +211,7 @@ Vercel is the intended deployment platform for FindMySpecialist.
 
 | Piece | Where it is stored | Why |
 | --- | --- | --- |
-| Session (who is logged in, guest flag, intake answers) | A signed cookie in the browser (`cookie-session`, cookie `fms_session`) | Works across restarts and across Vercel's serverless instances; no server memory involved. |
+| Session (account identifier, guest flag, session identifier, expiration) | A signed cookie in the browser (`cookie-session`, cookie `fms_session`) | Works across restarts and serverless instances with a stable signing secret. Sessions expire after four hours. |
 | Registered accounts and saved preferences | **PostgreSQL** `users` table when `DATABASE_URL` is set; `storage/users.json` locally | Vercel's filesystem is temporary, so deployed accounts need a database. |
 
 If the app runs on Vercel **without** `DATABASE_URL`, Register and Log In return "Accounts aren't available on this deployment yet" instead of silently losing accounts. Guest access still works.
@@ -306,3 +306,15 @@ Provider information may be incomplete or outdated. Users should independently v
 
 FindMySpecialist does not provide medical diagnoses or guarantee appointments.
 
+
+
+### Session privacy
+
+Temporary intake answers and specialty selections are held in browser
+sessionStorage rather than authentication cookies. Browser data is
+associated with the active session identifier and cleared during
+session transitions. API responses use Cache-Control: no-store.
+
+Signed cookies are not encrypted. Server-side revocation of copied
+cookies and comprehensive cross-tab isolation remain limitations.
+This educational application is not certified for clinical use.

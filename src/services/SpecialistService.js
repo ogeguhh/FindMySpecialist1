@@ -64,6 +64,12 @@ class SpecialistService {
 
     const sameBuilding = this.clinicLinks.byBuilding.get(buildingKey(provider)) ?? [];
     const clinics = new Set(sameBuilding.map(entry => entry.clinic));
+
+    // Never substitute a different explicitly identified office suite.
+    const providerSuite = practiceAddressKey(provider).split('|')[1];
+
+    if (providerSuite) return null;
+
     return clinics.size === 1 ? sameBuilding[0] : null;
   }
 
@@ -138,10 +144,18 @@ class SpecialistService {
     }
 
     const matchingInsurer = listings.filter(listing =>
-      listing.insurerId === insurerId
+      listing.insurerId === insurerId &&
+      listing.verified === true &&
+      this.bookingLinks.isValid(listing.sourceUrl)
     );
 
-    if (matchingInsurer.some(listing => listing.networkStatus === 'out')) {
+    const relevantExclusions = matchingInsurer.filter(listing =>
+      listing.networkStatus === 'out' &&
+      (!listing.planId && !listing.exactPlanName ||
+        Boolean(planId && listing.planId === planId))
+    );
+
+    if (relevantExclusions.length) {
       return OUT_OF_NETWORK;
     }
 
@@ -153,6 +167,7 @@ class SpecialistService {
     if (!planId) return INSURER_ONLY;
 
     const plan = findPlan(insurerId, planId, this.insuranceCatalog);
+    if (!plan) return UNAVAILABLE;
 
     if (inNetworkListings.some(listing =>
       listing.planId === plan.id ||
@@ -180,7 +195,7 @@ class SpecialistService {
     )?.id ?? null;
   }
 
-  filterInsurance(providers, insurerId, planId) {
+  filterInsurance(providers, insurerId, planId, strictInsurance = true) {
     if (!insurerId) return providers;
 
     return providers.filter(provider => {
@@ -190,8 +205,25 @@ class SpecialistService {
         planId
       );
 
+      if (status === OUT_OF_NETWORK) return false;
+
+      if (!strictInsurance) return true;
+
       return status === (planId ? EXACT_PLAN : INSURER_ONLY);
     });
+  }
+
+  insuranceRank(provider) {
+    const ranks = {
+      [EXACT_PLAN]: 0,
+      [PLAN_TYPE]: 1,
+      [INSURER_ONLY]: 2,
+      [LISTINGS_AVAILABLE]: 3,
+      [UNAVAILABLE]: 4,
+      [OUT_OF_NETWORK]: 5
+    };
+
+    return ranks[provider.insuranceStatus] ?? 4;
   }
 
   publicProvider(provider) {
@@ -205,7 +237,8 @@ class SpecialistService {
     address,
     maxDistance = '',
     insurerId = '',
-    planId = ''
+    planId = '',
+    strictInsurance = true
   } = {}) {
     const selected = this.normalizeSpecialties(specialty, specialties);
 
@@ -274,14 +307,14 @@ class SpecialistService {
     }
 
     const providers = [...providersById.values()];
-    const mileageByAddress = new Map();
+    const mileageByZip = new Map();
 
     const located = await Promise.all(
       providers.map(async provider => {
-        const key = practiceAddressKey(provider);
+        const key = `${provider.state}:${provider.zip}`;
 
-        if (!mileageByAddress.has(key)) {
-          mileageByAddress.set(
+        if (!mileageByZip.has(key)) {
+          mileageByZip.set(
             key,
             this.distanceService.milesBetweenAddresses(
               origin,
@@ -293,7 +326,7 @@ class SpecialistService {
         let distanceMiles;
 
         try {
-          distanceMiles = await mileageByAddress.get(key);
+          distanceMiles = await mileageByZip.get(key);
         } catch {
           return null;
         }
@@ -311,8 +344,11 @@ class SpecialistService {
     return this.filterInsurance(
       located.filter(Boolean),
       insurerId,
-      planId
+      planId,
+      strictInsurance
     ).sort((a, b) =>
+      (insurerId ? this.insuranceRank(a) - this.insuranceRank(b) : 0) ||
+      a.distanceMiles - b.distanceMiles ||
       a.lastName.localeCompare(b.lastName) ||
       a.name.localeCompare(b.name)
     );
@@ -371,7 +407,8 @@ class SpecialistService {
 
     for (const listing of listings) {
       if (listing.networkStatus !== 'in' || !listing.insurer) continue;
-      if (listing.verified === false) continue;
+      if (listing.verified !== true) continue;
+      if (!this.bookingLinks.isValid(listing.sourceUrl)) continue;
 
       const key = listing.insurerId || normalizePart(listing.insurer);
       if (!byInsurer.has(key)) {
@@ -421,20 +458,22 @@ class SpecialistService {
   withProviderPage(provider, listings = []) {
     if (provider.providerVerified) return provider;
 
-    const sourceUrl = [...listings]
+    const source = [...listings]
+      .filter(listing => listing.verified === true)
       .sort((a, b) =>
         (a.sourceType === 'provider' ? 0 : 1) -
         (b.sourceType === 'provider' ? 0 : 1)
       )
-      .map(listing => listing.sourceUrl)
-      .find(url => this.bookingLinks.isValid(url));
+      .find(listing => this.bookingLinks.isValid(listing.sourceUrl));
 
-    if (!sourceUrl) return provider;
+    if (!source) return provider;
 
     return {
       ...provider,
-      providerUrl: sourceUrl,
-      providerVerified: true
+      providerUrl: source.sourceUrl,
+      providerVerified: true,
+      providerPageType: source.sourceType === 'provider'
+        ? 'provider' : 'clinic'
     };
   }
 
@@ -444,6 +483,7 @@ class SpecialistService {
     return {
       ...provider,
       clinic: clinic?.clinic ?? null,
+      providerPageType: clinic?.providerPageType || 'clinic',
 
       bookingUrl: this.bookingLinks.getBookingUrl(
         clinic?.bookingVerified === true

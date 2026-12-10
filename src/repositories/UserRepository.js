@@ -28,9 +28,17 @@ class JsonUserRepository {
   readAll() {
     if (!fs.existsSync(this.file)) return [];
     try {
-      return JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      const users = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+
+      if (!Array.isArray(users)) {
+        throw new Error('Invalid account storage format.');
+      }
+
+      return users;
     } catch {
-      return [];
+      const error = new Error('Account storage could not be read.');
+      error.code = 'ACCOUNT_STORAGE_ERROR';
+      throw error;
     }
   }
 
@@ -63,7 +71,21 @@ class JsonUserRepository {
       users[index] = record;
     }
 
-    fs.writeFileSync(this.file, JSON.stringify(users, null, 2));
+    const temporaryFile = `${this.file}.${require('node:crypto').randomUUID()}.tmp`;
+
+    try {
+      fs.writeFileSync(
+        temporaryFile,
+        JSON.stringify(users, null, 2),
+        { mode: 0o600, flag: 'wx' }
+      );
+
+      fs.renameSync(temporaryFile, this.file);
+    } finally {
+      if (fs.existsSync(temporaryFile)) {
+        fs.unlinkSync(temporaryFile);
+      }
+    }
     return new User(record);
   }
 }
@@ -75,13 +97,42 @@ class PostgresUserRepository {
       this.pool = pool;
     } else {
       const { Pool } = require('pg');
+      const parsed = new URL(connectionString);
+
+      const local = [
+        'localhost',
+        '127.0.0.1',
+        '[::1]'
+      ].includes(parsed.hostname);
+
+      // Keep TLS configuration explicit instead of allowing
+      // connection-string options to override verification.
+      for (const key of [
+        'ssl',
+        'sslmode',
+        'sslcert',
+        'sslkey',
+        'sslrootcert'
+      ]) {
+        parsed.searchParams.delete(key);
+      }
+
+      const ssl = local
+        ? false
+        : {
+            rejectUnauthorized: true,
+            ...(process.env.DATABASE_CA_CERT
+              ? { ca: process.env.DATABASE_CA_CERT }
+              : {})
+          };
+
       this.pool = new Pool({
-        connectionString,
-        // Hosted Postgres (Neon, Supabase, Render) requires TLS.
-        ssl: /localhost|127\.0\.0\.1/.test(connectionString ?? '')
-          ? false
-          : { rejectUnauthorized: false },
+        connectionString: parsed.toString(),
+        ssl,
         max: 3,
+        connectionTimeoutMillis: 10000,
+        idleTimeoutMillis: 30000,
+        statement_timeout: 15000,
         allowExitOnIdle: true
       });
     }
