@@ -10,3 +10,9 @@ storage/*
 !storage/.gitkeep
 *.log
 coverage/
+
+# Browser test artifacts
+playwright-report/
+test-results/
+playwright/.cache/
+playwright/.auth/
