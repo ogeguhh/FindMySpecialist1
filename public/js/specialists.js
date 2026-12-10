@@ -71,6 +71,7 @@ async function initialize() {
   );
 
   const form = $('searchForm');
+  $('savePrefs').hidden = auth.accessType !== 'Login';
 
   const strictLabel = document.createElement('label');
   const strictInsurance = document.createElement('input');
@@ -354,17 +355,8 @@ async function initialize() {
       ProviderSections.appendAcceptedInsurance(card, provider, { compact: true });
 
       const detailParams = new URLSearchParams({
-        id: provider.id,
-        insurerId: filters.insurerId,
-        planId: filters.planId
+        id: provider.id
       });
-
-      if (specialties.length) {
-        detailParams.set(
-          'specialties',
-          specialties.join(',')
-        );
-      }
 
       const detailsLink = document.createElement('a');
       detailsLink.href = `/details.html?${detailParams}`;
@@ -421,9 +413,15 @@ async function initialize() {
     if (form.querySelector('button[type="submit"]').disabled) return;
     if (!form.reportValidity()) return;
 
-    const specialties = JSON.parse(
-      sessionStorage.getItem('specialties') || '[]'
-    );
+    let specialties = [];
+
+    try {
+      specialties = JSON.parse(
+        sessionStorage.getItem('specialties') || '[]'
+      );
+    } catch {
+      sessionStorage.removeItem('specialties');
+    }
 
     if (
       !Array.isArray(specialties) ||
@@ -441,6 +439,26 @@ async function initialize() {
     );
 
     const originalButtonText = button.textContent;
+    const lockedControls = [
+      ...form.querySelectorAll('input, select, button'),
+      sortSelect
+    ].filter(control => !control.disabled);
+
+    const submittedFilters = {
+      city: $('city').value.trim(),
+      state: $('state').value.trim().toUpperCase(),
+      zip: $('zip').value.trim(),
+      maxDistance: $('maxDistance').value,
+      insurerId: insurerInput.value,
+      planId: planInput.value,
+      strictInsurance: strictInsurance.checked,
+      sort: sortSelect.value
+    };
+
+    for (const control of lockedControls) {
+      control.disabled = true;
+    }
+
     button.disabled = true;
     currentPage = 1;
     latestResults = null;
@@ -503,7 +521,10 @@ async function initialize() {
         specialties
       };
 
-      saveFilters();
+      sessionStorage.setItem(
+        'filters',
+        JSON.stringify(submittedFilters)
+      );
 
       renderResults(
         result.results,
@@ -515,6 +536,10 @@ async function initialize() {
       $('results').replaceChildren();
       showMessage(error.message, 'error');
     } finally {
+      for (const control of lockedControls) {
+        control.disabled = false;
+      }
+
       button.disabled = false;
       button.textContent = originalButtonText;
       form.removeAttribute('aria-busy');
@@ -523,6 +548,7 @@ async function initialize() {
 
   $('clearFilters').addEventListener('click', () => {
     insurerInput.value = '';
+    planInput.value = '';
     strictInsurance.checked = false;
     sortSelect.value = 'recommended';
     latestResults = null;
@@ -544,7 +570,7 @@ async function initialize() {
       });
 
       showMessage(
-        'Insurance preferences saved. Your state and ZIP are not saved.'
+        'Insurance preferences saved. Your location is not stored in your account.'
       );
     } catch (error) {
       showMessage(error.message, 'error');
@@ -575,9 +601,15 @@ async function initialize() {
   }
 
   // Automatically search after a completed symptom match.
-  const matchedSpecialties = JSON.parse(
-    sessionStorage.getItem('specialties') || '[]'
-  );
+  let matchedSpecialties = [];
+
+  try {
+    matchedSpecialties = JSON.parse(
+      sessionStorage.getItem('specialties') || '[]'
+    );
+  } catch {
+    sessionStorage.removeItem('specialties');
+  }
 
   if (
     Array.isArray(matchedSpecialties) &&

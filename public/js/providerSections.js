@@ -5,7 +5,11 @@
     if (typeof url !== 'string') return null;
     try {
       const parsed = new URL(url);
-      return parsed.protocol === 'https:' ? parsed.href : null;
+      return parsed.protocol === 'https:' &&
+        !parsed.username &&
+        !parsed.password &&
+        !['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
+        ? parsed.href : null;
     } catch {
       return null;
     }
@@ -115,7 +119,14 @@
     }
 
     // Only meaningful when the visitor filtered by an insurer.
-    if (provider.insuranceStatus && /plan|insurer|network/i.test(provider.insuranceStatus)) {
+    if (provider.insuranceStatus === 'Insurance information unavailable') {
+      section.append(el(
+        'p',
+        'muted insurance-status',
+        'Coverage for your selection is unconfirmed. Confirm with your insurer.'
+      ));
+    } else if (provider.insuranceStatus &&
+        /plan|insurer|network/i.test(provider.insuranceStatus)) {
       section.append(el('p', 'muted insurance-status', provider.insuranceStatus));
     }
 
@@ -160,7 +171,13 @@
 
     if (!booking && !profile) {
       if (compact && !wrap.children.length) return null;
-      wrap.append(el('p', 'muted', 'No verified online booking link for this provider yet. Call the office to book.'));
+      wrap.append(el(
+        'p',
+        'muted',
+        wrap.querySelector('a[href^="tel:"]')
+          ? 'No verified online booking link. Call the office to ask about appointments.'
+          : 'No verified online booking link or usable office phone number is available.'
+      ));
     } else if (!compact) {
       wrap.append(el(
         'p',

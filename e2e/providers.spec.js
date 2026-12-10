@@ -327,3 +327,49 @@ test('populated provider results fit mobile viewport', async ({ page }) => {
     dimensions.viewport + 1
   );
 });
+
+test('provider profile URLs contain no insurance or specialty information', async ({ page }) => {
+  await prepareSearch(page);
+
+  await expect(page.locator('.provider')).toHaveCount(12);
+
+  await page.locator('#insurerId').selectOption('healthpartners');
+
+  await page.locator('#searchForm button[type="submit"]').click();
+
+  await expect(page.locator('#message')).toContainText(
+    '25 require coverage confirmation'
+  );
+
+  const href = await page.locator('.provider')
+    .first()
+    .getByRole('link', { name: 'View provider profile' })
+    .getAttribute('href');
+
+  const url = new URL(href, page.url());
+
+  expect([...url.searchParams.keys()]).toEqual(['id']);
+});
+
+test('guest users cannot see the save preferences control', async ({ page }) => {
+  await prepareSearch(page);
+
+  await expect(page.locator('.provider')).toHaveCount(12);
+  await expect(page.locator('#savePrefs')).toBeHidden();
+});
+
+test('malformed temporary specialty data does not crash search', async ({ page }) => {
+  await prepareSearch(page);
+
+  await expect(page.locator('.provider')).toHaveCount(12);
+
+  await page.evaluate(() => {
+    sessionStorage.setItem('specialties', 'invalid-json');
+  });
+
+  await page.locator('#searchForm button[type="submit"]').click();
+
+  await expect(page.locator('#message')).toContainText(
+    'Complete symptom matching'
+  );
+});
