@@ -56,21 +56,27 @@ class SpecialistService {
     this.clinicLinks = indexClinicLinks(clinicLinks);
   }
 
-  // Exact practice address first; otherwise the same building, but only when
-  // every entry for that building points to the same clinic.
+  // Require an exact normalized practice address.
+  // Do not infer affiliation from a shared building.
   findClinicLinks(provider) {
-    const exact = this.clinicLinks.byAddress.get(practiceAddressKey(provider));
-    if (exact) return exact;
+    const clinic = this.clinicLinks.byAddress.get(
+      practiceAddressKey(provider)
+    );
 
-    const sameBuilding = this.clinicLinks.byBuilding.get(buildingKey(provider)) ?? [];
-    const clinics = new Set(sameBuilding.map(entry => entry.clinic));
+    if (!clinic) return null;
 
-    // Never substitute a different explicitly identified office suite.
-    const providerSuite = practiceAddressKey(provider).split('|')[1];
+    if (Array.isArray(clinic.specialties) &&
+        clinic.specialties.length) {
+      const allowed = clinic.specialties.some(name =>
+        name === provider.specialty ||
+        (specialtyTaxonomies[name] || [])
+          .includes(provider.specialty)
+      );
 
-    if (providerSuite) return null;
+      if (!allowed) return null;
+    }
 
-    return clinics.size === 1 ? sameBuilding[0] : null;
+    return clinic;
   }
 
   normalizeSpecialties(specialty, specialties = []) {

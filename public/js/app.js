@@ -70,17 +70,55 @@ const accessReady = (async () => {
 });
 
 if ($('guest')) {
-  $('guest').onclick = async () => {
-    $('guest').disabled = true;
-    try {
-      await post('/api/auth/guest', {});
-      FmsSession.clear();
-      location.href = '/intake.html';
-    } catch (error) {
-      message(error.message, 'error');
-      $('guest').disabled = false;
+  const startButton = $('guest');
+  startButton.disabled = true;
+
+  accessReady.then(current => {
+    if (!current) return;
+
+    const loggedIn = current.accessType === 'Login';
+    const guest = current.accessType === 'Guest';
+    const active = loggedIn || guest;
+
+    if (active) {
+      startButton.textContent = 'Start a new search';
+
+      const loginLink = document.querySelector('.hero a[href="/login.html"]');
+      if (loginLink && loggedIn) {
+        loginLink.href = '/account.html';
+        loginLink.textContent = 'My Account';
+      }
+
+      const note = document.querySelector('.hero-note');
+      if (note) {
+        note.textContent = loggedIn
+          ? 'You are signed in. Your saved insurance preferences are available.'
+          : 'You are browsing as a guest.';
+      }
     }
-  };
+
+    startButton.disabled = false;
+
+    startButton.onclick = async () => {
+      startButton.disabled = true;
+
+      try {
+        if (!active) {
+          await post('/api/auth/guest', {});
+          FmsSession.clear();
+        } else {
+          for (const key of ['intake', 'specialties', 'filters']) {
+            sessionStorage.removeItem(key);
+          }
+        }
+
+        location.href = '/intake.html';
+      } catch (error) {
+        message(error.message, 'error');
+        startButton.disabled = false;
+      }
+    };
+  });
 }
 
 if ($('loginForm')) {
@@ -245,9 +283,29 @@ if ($('intakeForm')) {
 }
 
 if ($('matchPage')) {
+  $('findSpecialistsBtn').disabled = true;
+
+  $('backToIntake').onclick = () => {
+    location.href = '/intake.html';
+  };
+
   (async () => {
-    await accessReady;
+    const current = await accessReady;
+
+    if (!current ||
+        !['Guest', 'Login'].includes(current.accessType)) {
+      return;
+    }
+
     const state = intakeState();
+
+    if (!Array.isArray(state?.symptoms) ||
+        state.symptoms.length === 0) {
+      sessionStorage.removeItem('specialties');
+      $('matchSummary').textContent =
+        'Complete symptom intake before viewing specialty recommendations.';
+      return;
+    }
     const result = await post('/api/match', {
       symptoms: state.symptoms ?? []
     });

@@ -1,20 +1,4 @@
 {
-  "3555 WILLOW LAKE BLVD||VADNAIS HEIGHTS|MN|55110": {
-    "clinic": "Dermatology Consultants — Vadnais Heights",
-    "bookingUrl": "https://dermatologyconsultants.com/request-an-appointment/",
-    "bookingVerified": false,
-    "providerUrl": null,
-    "providerVerified": false,
-    "notes": "Not yet checked: confirm this address on dermatologyconsultants.com, then set the verified flags to true."
-  },
-  "1215 TOWN CENTRE DR|STE 200|EAGAN|MN|55123": {
-    "clinic": "Dermatology Consultants — Eagan",
-    "bookingUrl": "https://dermatologyconsultants.com/request-an-appointment/",
-    "bookingVerified": true,
-    "providerUrl": "https://dermatologyconsultants.com/our-locations/eagan-office/",
-    "providerVerified": true,
-    "dateChecked": "2026-12-09"
-  },
   "12319 N MOPAC EXPY|STE 100|AUSTIN|TX|78758": {
     "clinic": "Sanova Dermatology — North Austin",
     "bookingUrl": "https://sanovadermatology.com/appointments",
@@ -49,5 +33,74 @@
     "providerVerified": true,
     "dateChecked": "2026-12-09",
     "notes": "Booking is by phone only (804-282-8510)."
+  },
+  "1215 TOWN CENTRE DR|STE 200|EAGAN|MN|55123": {
+    "clinic": "Dermatology Consultants — Eagan",
+    "bookingUrl": "https://dermatologyconsultants.com/request-an-appointment/",
+    "bookingVerified": true,
+    "bookingType": "request",
+    "providerUrl": "https://dermatologyconsultants.com/our-locations/",
+    "providerVerified": true,
+    "providerPageType": "clinic",
+    "sourceUrl": "https://dermatologyconsultants.com/our-locations/",
+    "dateChecked": "2026-12-10",
+    "specialties": [
+      "Dermatology"
+    ]
+  },
+  "2270 FORD PKWY|STE 102|ST PAUL|MN|55116": {
+    "clinic": "Dermatology Consultants — St. Paul",
+    "bookingUrl": "https://dermatologyconsultants.com/request-an-appointment/",
+    "bookingVerified": true,
+    "bookingType": "request",
+    "providerUrl": "https://dermatologyconsultants.com/our-locations/",
+    "providerVerified": true,
+    "providerPageType": "clinic",
+    "sourceUrl": "https://dermatologyconsultants.com/our-locations/",
+    "dateChecked": "2026-12-10",
+    "specialties": [
+      "Dermatology"
+    ]
+  },
+  "3555 WILLOW LAKE BLVD|STE 240|VADNAIS HEIGHTS|MN|55110": {
+    "clinic": "Dermatology Consultants — Vadnais Heights",
+    "bookingUrl": "https://dermatologyconsultants.com/request-an-appointment/",
+    "bookingVerified": true,
+    "bookingType": "request",
+    "providerUrl": "https://dermatologyconsultants.com/our-locations/",
+    "providerVerified": true,
+    "providerPageType": "clinic",
+    "sourceUrl": "https://dermatologyconsultants.com/our-locations/",
+    "dateChecked": "2026-12-10",
+    "specialties": [
+      "Dermatology"
+    ]
+  },
+  "576 BIELENBERG DR|STE 200|WOODBURY|MN|55125": {
+    "clinic": "Dermatology Consultants — Woodbury",
+    "bookingUrl": "https://dermatologyconsultants.com/request-an-appointment/",
+    "bookingVerified": true,
+    "bookingType": "request",
+    "providerUrl": "https://dermatologyconsultants.com/our-locations/",
+    "providerVerified": true,
+    "providerPageType": "clinic",
+    "sourceUrl": "https://dermatologyconsultants.com/our-locations/",
+    "dateChecked": "2026-12-10",
+    "specialties": [
+      "Dermatology"
+    ]
+  },
+  "5601 96TH AVE N||BROOKLYN PARK|MN|55443": {
+    "clinic": "Twin Cities Orthopedics — Brooklyn Park",
+    "bookingUrl": null,
+    "bookingVerified": false,
+    "providerUrl": "https://tcomn.com/locations/brooklyn-park/",
+    "providerVerified": true,
+    "providerPageType": "clinic",
+    "sourceUrl": "https://tcomn.com/locations/brooklyn-park/",
+    "dateChecked": "2026-12-10",
+    "specialties": [
+      "Orthopedics"
+    ]
   }
 }

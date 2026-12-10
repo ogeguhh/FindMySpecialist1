@@ -8,7 +8,9 @@ class BookingLinkService {
 
       return parsed.protocol === 'https:' &&
         Boolean(parsed.hostname) &&
-        !['localhost', '127.0.0.1'].includes(
+        !parsed.username &&
+        !parsed.password &&
+        !['localhost', '127.0.0.1', '[::1]'].includes(
           parsed.hostname
         );
     } catch {
