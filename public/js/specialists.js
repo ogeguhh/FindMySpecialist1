@@ -173,6 +173,94 @@ async function initialize() {
     planInput.value = initial.planId || '';
   }
 
+  let currentPage = 1;
+  let latestResults = null;
+
+  const sortLabel = document.createElement('label');
+  sortLabel.textContent = 'Sort providers';
+
+  const sortSelect = document.createElement('select');
+  sortSelect.id = 'providerSort';
+
+  for (const [value, label] of [
+    ['recommended', 'Recommended'],
+    ['distance', 'Nearest first'],
+    ['name', 'Name A–Z'],
+    ['booking', 'Online booking first']
+  ]) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    sortSelect.append(option);
+  }
+
+  sortLabel.append(sortSelect);
+  form.append(sortLabel);
+
+  function sortedResults(results) {
+    const sorted = [...results];
+
+    switch (sortSelect.value) {
+      case 'distance':
+        return sorted.sort((a, b) =>
+          a.distanceMiles - b.distanceMiles
+        );
+
+      case 'name':
+        return sorted.sort((a, b) =>
+          a.name.localeCompare(b.name)
+        );
+
+      case 'booking':
+        return sorted.sort((a, b) =>
+          Number(b.bookingVerified === true) -
+          Number(a.bookingVerified === true) ||
+          a.distanceMiles - b.distanceMiles
+        );
+
+      default:
+        return sorted;
+    }
+  }
+
+  function readFilters() {
+    try {
+      return JSON.parse(
+        sessionStorage.getItem('filters') || '{}'
+      ) || {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveFilters() {
+    sessionStorage.setItem('filters', JSON.stringify({
+      city: $('city').value,
+      state: $('state').value,
+      zip: $('zip').value,
+      maxDistance: $('maxDistance').value,
+      insurerId: insurerInput.value,
+      planId: planInput.value,
+      strictInsurance: strictInsurance.checked,
+      sort: sortSelect.value
+    }));
+  }
+
+  sortSelect.addEventListener('change', () => {
+    saveFilters();
+    currentPage = 1;
+
+    if (latestResults) {
+      renderResults(
+        latestResults.results,
+        latestResults.notice,
+        latestResults.filters,
+        latestResults.specialties
+      );
+    }
+  });
+  const pageSize = 12;
+
   function renderResults(
     results,
     notice,
@@ -189,10 +277,29 @@ async function initialize() {
         notice ||
           'No providers matched this specialty and distance.'
       );
+      appendText(
+        root,
+        'p',
+        'Try increasing your search distance or removing insurance restrictions.'
+      );
+
       return;
     }
 
-    for (const provider of results) {
+    const totalPages = Math.ceil(results.length / pageSize);
+    currentPage = Math.min(Math.max(currentPage, 1), totalPages);
+
+    const start = (currentPage - 1) * pageSize;
+    const visible = sortedResults(results)
+      .slice(start, start + pageSize);
+
+    appendText(
+      root,
+      'p',
+      `Showing ${start + 1}–${start + visible.length} of ${results.length} providers`
+    );
+
+    for (const provider of visible) {
       const card = document.createElement('article');
       card.className = 'provider';
 
@@ -249,11 +356,48 @@ async function initialize() {
 
       root.append(card);
     }
+
+    if (totalPages > 1) {
+      const pagination = document.createElement('div');
+      pagination.className = 'button-row pagination';
+
+      const previous = document.createElement('button');
+      previous.type = 'button';
+      previous.textContent = 'Previous';
+      previous.disabled = currentPage === 1;
+
+      previous.onclick = () => {
+        currentPage--;
+        renderResults(results, notice, filters, specialties);
+        root.scrollIntoView({ behavior: 'smooth' });
+      };
+
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.textContent = 'Next';
+      next.disabled = currentPage === totalPages;
+
+      next.onclick = () => {
+        currentPage++;
+        renderResults(results, notice, filters, specialties);
+        root.scrollIntoView({ behavior: 'smooth' });
+      };
+
+      pagination.append(previous);
+      appendText(
+        pagination,
+        'span',
+        `Page ${currentPage} of ${totalPages}`
+      );
+      pagination.append(next);
+      root.append(pagination);
+    }
   }
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
 
+    if (form.querySelector('button[type="submit"]').disabled) return;
     if (!form.reportValidity()) return;
 
     const specialties = JSON.parse(
@@ -275,8 +419,14 @@ async function initialize() {
       'button[type="submit"]'
     );
 
+    const originalButtonText = button.textContent;
     button.disabled = true;
-    showMessage('Searching providers…');
+    currentPage = 1;
+    latestResults = null;
+    button.textContent = 'Searching…';
+    form.setAttribute('aria-busy', 'true');
+
+    showMessage('Searching public provider directories. This may take a moment…');
     $('results').replaceChildren();
 
     try {
@@ -313,6 +463,15 @@ async function initialize() {
 
       showMessage(notice);
 
+      latestResults = {
+        results: result.results,
+        notice: result.noResultsMessage,
+        filters,
+        specialties
+      };
+
+      saveFilters();
+
       renderResults(
         result.results,
         result.noResultsMessage,
@@ -323,12 +482,18 @@ async function initialize() {
       showMessage(error.message, 'error');
     } finally {
       button.disabled = false;
+      button.textContent = originalButtonText;
+      form.removeAttribute('aria-busy');
     }
   });
 
   $('clearFilters').addEventListener('click', () => {
     insurerInput.value = '';
     strictInsurance.checked = false;
+    sortSelect.value = 'recommended';
+    latestResults = null;
+    currentPage = 1;
+    sessionStorage.removeItem('filters');
     updatePlans();
     $('results').replaceChildren();
     showMessage('');
@@ -351,6 +516,42 @@ async function initialize() {
       showMessage(error.message, 'error');
     }
   });
+  // Restore filters when returning from provider details.
+  const saved = readFilters();
+
+  for (const field of ['city', 'state', 'zip', 'maxDistance']) {
+    if (typeof saved[field] === 'string') {
+      $(field).value = saved[field];
+    }
+  }
+
+  if (typeof saved.insurerId === 'string') {
+    insurerInput.value = saved.insurerId;
+    updatePlans();
+
+    if (typeof saved.planId === 'string') {
+      planInput.value = saved.planId;
+    }
+  }
+
+  strictInsurance.checked = saved.strictInsurance === true;
+
+  if (['recommended', 'distance', 'name', 'booking'].includes(saved.sort)) {
+    sortSelect.value = saved.sort;
+  }
+
+  // Automatically search after a completed symptom match.
+  const matchedSpecialties = JSON.parse(
+    sessionStorage.getItem('specialties') || '[]'
+  );
+
+  if (
+    Array.isArray(matchedSpecialties) &&
+    matchedSpecialties.length &&
+    form.checkValidity()
+  ) {
+    form.requestSubmit();
+  }
 }
 
 initialize().catch(
