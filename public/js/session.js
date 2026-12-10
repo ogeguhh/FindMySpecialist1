@@ -36,12 +36,26 @@ window.FmsSession = (() => {
       const route = new URL(link.href, location.href).pathname;
 
       if (['/login.html', '/signup.html'].includes(route)) {
-        link.hidden = loggedIn;
+        link.hidden = active && loggedIn;
       }
 
       if (['/intake.html', '/match.html',
            '/specialists.html', '/details.html'].includes(route)) {
         link.hidden = !active;
+      }
+    }
+
+    if (loggedIn && !document.getElementById('accountNav')) {
+      const account = document.createElement('a');
+      account.id = 'accountNav';
+      account.href = '/account.html';
+      account.textContent = 'My Account';
+      nav.append(account);
+    }
+
+    for (const link of nav.querySelectorAll('a[href]')) {
+      if (new URL(link.href, location.href).pathname === location.pathname) {
+        link.setAttribute('aria-current', 'page');
       }
     }
 
@@ -51,14 +65,14 @@ window.FmsSession = (() => {
     status.textContent = loggedIn
       ? 'Signed in: ' + auth.email
       : 'Guest session';
-    status.style.marginLeft = '12px';
+    status.className = 'session-status';
     nav.append(status);
 
     const logout = document.createElement('button');
     logout.id = 'sessionLogout';
     logout.type = 'button';
     logout.textContent = loggedIn ? 'Log Out' : 'End Guest Session';
-    logout.style.marginLeft = '12px';
+    logout.className = 'secondary session-logout';
 
     logout.onclick = async () => {
       logout.disabled = true;

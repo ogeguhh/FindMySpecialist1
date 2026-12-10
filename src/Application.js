@@ -129,6 +129,16 @@ class Application {
     ]);
 
     app.use((req, res, next) => {
+      if (req.path === '/account.html') {
+        res.setHeader('Cache-Control', 'no-store');
+
+        if (!req.session?.userId) {
+          return res.redirect('/login.html');
+        }
+
+        return next();
+      }
+
       if (!protectedPages.has(req.path)) return next();
       if (req.session?.userId || req.session?.accessType === 'Guest') {
         return next();
