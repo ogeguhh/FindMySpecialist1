@@ -15,6 +15,14 @@ class AuthService {
     if (typeof password !== 'string' || password.length < 8) {
       throw Error('Password must contain at least 8 characters.');
     }
+
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw Error('Password must not exceed 72 UTF-8 bytes.');
+    }
+
+    if (email.length > 254) {
+      throw Error('Email address is too long.');
+    }
     if (await this.repo.findByEmail(email)) throw Error('This email is already registered.');
 
     const user = new User({

@@ -97,13 +97,42 @@ class PostgresUserRepository {
       this.pool = pool;
     } else {
       const { Pool } = require('pg');
+      const parsed = new URL(connectionString);
+
+      const local = [
+        'localhost',
+        '127.0.0.1',
+        '[::1]'
+      ].includes(parsed.hostname);
+
+      // Keep TLS configuration explicit instead of allowing
+      // connection-string options to override verification.
+      for (const key of [
+        'ssl',
+        'sslmode',
+        'sslcert',
+        'sslkey',
+        'sslrootcert'
+      ]) {
+        parsed.searchParams.delete(key);
+      }
+
+      const ssl = local
+        ? false
+        : {
+            rejectUnauthorized: true,
+            ...(process.env.DATABASE_CA_CERT
+              ? { ca: process.env.DATABASE_CA_CERT }
+              : {})
+          };
+
       this.pool = new Pool({
-        connectionString,
-        // Hosted Postgres (Neon, Supabase, Render) requires TLS.
-        ssl: /localhost|127\.0\.0\.1/.test(connectionString ?? '')
-          ? false
-          : { rejectUnauthorized: false },
+        connectionString: parsed.toString(),
+        ssl,
         max: 3,
+        connectionTimeoutMillis: 10000,
+        idleTimeoutMillis: 30000,
+        statement_timeout: 15000,
         allowExitOnIdle: true
       });
     }

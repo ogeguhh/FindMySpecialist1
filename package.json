@@ -10,7 +10,8 @@
     "test": "node --test tests/*.test.js",
     "audit:data": "node scripts/auditCatalogs.js",
     "import:clinics": "node scripts/importClinics.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:postgres": "node --test tests/postgres.test.js"
   },
   "engines": {
     "node": ">=18"
