@@ -1,1 +1,68 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Details | FindMySpecialist</title><link rel="stylesheet" href="/css/styles.css"></head><body><header><h1>FindMySpecialist</h1><nav><a href="/index.html">Home</a><a href="/login.html">Login</a><a href="/signup.html">Sign Up</a><a href="/intake.html">Symptoms</a><a href="/match.html">Match</a><a href="/specialists.html">Find</a><a href="/details.html">Details</a></nav></header><main><div class="panel"><h2>Provider Details</h2><div id="providerDetails"></div><div id="insuranceDetails"></div><a id="backToResults" href="/specialists.html">Back to Results</a><div id="message" role="status" aria-live="polite"></div></div></main><footer>Insurance listings are informational and do not guarantee coverage.</footer><script src="/js/session.js"></script><script src="/js/providerSections.js"></script><script src="/js/details.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Provider profile | FindMySpecialist</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/index.html">
+      <span class="brand-icon" aria-hidden="true">+</span>
+      <span>FindMy<span class="brand-accent">Specialist</span></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="/index.html">Home</a>
+      <a href="/intake.html">Symptoms</a>
+      <a href="/match.html">Match</a>
+      <a href="/specialists.html">Find</a>
+      <a href="/login.html">Login</a>
+      <a href="/signup.html">Sign Up</a>
+    </nav>
+  </header>
+
+  
+<main id="main-content">
+
+<section class="workflow-layout">
+  <div class="page-heading">
+    <a id="backToResults" href="/specialists.html">
+      &larr; Back to search results
+    </a>
+
+    <div class="eyebrow profile-eyebrow">Provider information</div>
+    <h2>Provider profile</h2>
+    <p>Review available information before contacting this provider.</p>
+  </div>
+
+  <div id="message" role="status" aria-live="polite"></div>
+
+  <div class="panel profile-panel">
+    <div id="providerDetails"></div>
+    <div id="insuranceDetails"></div>
+  </div>
+
+  <div class="disclaimer">
+    Published provider and insurance information may change.
+    Confirm your exact insurance plan, network participation
+    and appointment availability directly with the clinic.
+  </div>
+</section>
+
+</main>
+<footer>
+
+    <strong>FindMySpecialist</strong>
+    <p>Helping you explore your healthcare options.</p>
+    <small>Educational tool. Not medical advice.
+    Insurance coverage and appointment availability require confirmation.</small>
+  
+</footer>
+<script src="/js/session.js"></script>
+<script src="/js/providerSections.js"></script>
+<script src="/js/details.js"></script>
+</body>
+</html>

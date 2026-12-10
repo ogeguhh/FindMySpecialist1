@@ -83,7 +83,8 @@ async function initialize() {
     document.createTextNode(' Only show published insurance matches')
   );
 
-  form.append(strictLabel);
+  strictLabel.className = 'checkbox-option';
+  $('advancedFilters').append(strictLabel);
   const insurerInput = $('insurerId');
   const planInput = $('planId');
   const selectedParams = new URLSearchParams(location.search);
@@ -195,7 +196,7 @@ async function initialize() {
   }
 
   sortLabel.append(sortSelect);
-  form.append(sortLabel);
+  $('sortContainer').append(sortLabel);
 
   function sortedResults(results) {
     const sorted = [...results];
@@ -303,13 +304,32 @@ async function initialize() {
       const card = document.createElement('article');
       card.className = 'provider';
 
-      appendText(card, 'strong', provider.name);
+      const profileHeader = document.createElement('div');
+      profileHeader.className = 'provider-card-header';
+
+      const avatar = document.createElement('div');
+      avatar.className = 'provider-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = provider.name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(part => part[0].toUpperCase())
+        .join('');
+
+      const identity = document.createElement('div');
+      identity.className = 'provider-identity';
+
+      appendText(identity, 'h3', provider.name);
+      appendText(identity, 'p', provider.specialty || 'Medical provider');
+
+      profileHeader.append(avatar, identity);
+      card.append(profileHeader);
 
       appendText(
         card,
         'p',
         [
-          provider.specialty,
           provider.clinic,
           [provider.location, provider.zip]
             .filter(Boolean)
@@ -348,7 +368,8 @@ async function initialize() {
 
       const detailsLink = document.createElement('a');
       detailsLink.href = `/details.html?${detailParams}`;
-      detailsLink.textContent = 'View Details';
+      detailsLink.textContent = 'View provider profile';
+      detailsLink.className = 'button outline';
       card.append(detailsLink);
 
       // Verified booking page and/or provider page; nothing when neither exists.
@@ -429,6 +450,18 @@ async function initialize() {
     showMessage('Searching public provider directories. This may take a moment…');
     $('results').replaceChildren();
 
+    const loading = document.createElement('div');
+    loading.className = 'search-loading';
+
+    for (let i = 0; i < 3; i++) {
+      const skeleton = document.createElement('div');
+      skeleton.className = 'skeleton-card';
+      skeleton.setAttribute('aria-hidden', 'true');
+      loading.append(skeleton);
+    }
+
+    $('results').append(loading);
+
     try {
       const filters = {
         insurerId: insurerInput.value,
@@ -479,6 +512,7 @@ async function initialize() {
         specialties
       );
     } catch (error) {
+      $('results').replaceChildren();
       showMessage(error.message, 'error');
     } finally {
       button.disabled = false;

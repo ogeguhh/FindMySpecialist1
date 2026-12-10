@@ -1,1 +1,72 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Signup | FindMySpecialist</title><link rel="stylesheet" href="/css/styles.css"></head><body><header><h1>FindMySpecialist</h1><nav><a href="/index.html">Home</a><a href="/login.html">Login</a><a href="/signup.html">Sign Up</a><a href="/intake.html">Symptoms</a><a href="/match.html">Match</a><a href="/specialists.html">Find</a><a href="/details.html">Details</a></nav></header><main><div class="panel"><h2>Create Account</h2><form id="signupForm"><label>Email</label><input name="email" type="email" required><label>Password (at least 8 characters)</label><input name="password" type="password" minlength="8" required><button>Register</button></form><div id="message" role="status" aria-live="polite"></div></div></main><footer>Demo providers only • No real booking or medical diagnosis</footer><script src="/js/session.js"></script><script src="/js/app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Create an account | FindMySpecialist</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/index.html">
+      <span class="brand-icon" aria-hidden="true">+</span>
+      <span>FindMy<span class="brand-accent">Specialist</span></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="/index.html">Home</a>
+      <a href="/intake.html">Symptoms</a>
+      <a href="/match.html">Match</a>
+      <a href="/specialists.html">Find</a>
+      <a href="/login.html">Login</a>
+      <a href="/signup.html">Sign Up</a>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    
+<section class="auth-layout">
+  <div class="panel">
+    <div class="eyebrow">Get started</div>
+    <h2>Create your account</h2>
+    <p class="muted">Save your insurance preferences for future searches.</p>
+
+    <form id="signupForm">
+      <label for="signupEmail">Email address</label>
+      <input id="signupEmail" name="email" type="email"
+        autocomplete="email" placeholder="you@example.com" required>
+
+      <label for="signupPassword">Password</label>
+      <input id="signupPassword" name="password" type="password"
+        autocomplete="new-password" minlength="8"
+        aria-describedby="passwordHelp"
+        placeholder="Create a password" required>
+
+      <small id="passwordHelp">Use at least 8 characters.</small>
+
+      <button type="submit">Create account</button>
+    </form>
+
+    <div id="message" role="status" aria-live="polite"></div>
+
+    <p class="auth-bottom">
+      Already have an account?
+      <a href="/login.html">Log in</a>
+    </p>
+  </div>
+</section>
+
+  </main>
+
+  <footer>
+    <strong>FindMySpecialist</strong>
+    <p>Helping you explore your healthcare options.</p>
+    <small>Educational tool. Not medical advice.
+    Insurance coverage and appointment availability require confirmation.</small>
+  </footer>
+
+  <script src="/js/session.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

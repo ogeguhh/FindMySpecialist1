@@ -3,80 +3,140 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Specialists | FindMySpecialist</title>
+  <meta name="referrer" content="no-referrer">
+  <title>Find specialists | FindMySpecialist</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
-  <header>
-    <h1>FindMySpecialist</h1>
-    <nav>
+  <header class="site-header">
+    <a class="brand" href="/index.html">
+      <span class="brand-icon" aria-hidden="true">+</span>
+      <span>FindMy<span class="brand-accent">Specialist</span></span>
+    </a>
+    <nav aria-label="Main navigation">
       <a href="/index.html">Home</a>
-      <a href="/login.html">Login</a>
-      <a href="/signup.html">Sign Up</a>
       <a href="/intake.html">Symptoms</a>
       <a href="/match.html">Match</a>
       <a href="/specialists.html">Find</a>
+      <a href="/login.html">Login</a>
+      <a href="/signup.html">Sign Up</a>
     </nav>
   </header>
 
-  <main>
-    <div class="panel" id="specialistsPage">
-      <h2>Find Specialists</h2>
+  
+<main id="main-content">
 
-      <form id="searchForm" autocomplete="off">
+<div class="workflow-steps" aria-label="Search progress">
+  <span class="completed">01 · Your information</span>
+  <span class="completed">02 · Specialty match</span>
+  <span class="active" aria-current="step">03 · Find providers</span>
+</div>
 
-        <label for="city">City</label>
-        <input id="city" name="city" maxlength="100" required placeholder="Apple Valley">
+<div class="page-heading">
+  <div class="eyebrow">Step 3 of 3</div>
+  <h2>Explore healthcare providers.</h2>
+  <p>Compare nearby specialists, published insurance information
+    and available appointment options.</p>
+  <a href="/intake.html">Edit symptoms and information</a>
+</div>
 
-        <label for="state">State</label>
-        <input id="state" name="state" autocomplete="off" maxlength="2" pattern="[A-Za-z]{2}" required>
+<div id="specialistsPage" class="search-layout">
 
-        <label for="zip">ZIP code</label>
-        <input
-          id="zip"
-          name="zip"
-          inputmode="numeric"
-          pattern="[0-9]{5}"
-          maxlength="5"
-          autocomplete="off"
-          required
-        >
+  <aside class="panel search-sidebar">
+    <h3>Search filters</h3>
+    <p class="muted">Refine your provider search.</p>
 
-        <label for="maxDistance">Maximum straight-line distance from your ZIP area</label>
-        <select id="maxDistance" name="maxDistance">
-          <option value="5">5 miles</option>
-          <option value="10" selected>10 miles</option>
-          <option value="15">15 miles</option>
-          <option value="25">25 miles</option>
-          <option value="50">50 miles</option>
-        </select>
+    <form id="searchForm" autocomplete="off">
 
-        <label for="insurerId">Insurance provider (optional)</label>
-        <select id="insurerId" name="insurerId">
-          <option value="">Any insurer</option>
-        </select>
+      <label for="city">City</label>
+      <input id="city" name="city" maxlength="100"
+        required placeholder="Apple Valley">
 
-        <label for="planId">Plan (optional)</label>
-        <select id="planId" name="planId" disabled>
-          <option value="">Select an insurer first</option>
-        </select>
-
-        <div class="button-row">
-          <button type="submit">Search</button>
-          <button type="button" class="secondary" id="clearFilters">Clear Filters</button>
-          <button type="button" class="secondary" id="savePrefs">
-            Save Preferences (login required)
-          </button>
+      <div class="form-grid">
+        <div>
+          <label for="state">State</label>
+          <input id="state" name="state" maxlength="2"
+            pattern="[A-Za-z]{2}" required placeholder="MN">
         </div>
-      </form>
 
-      <p>Your city is used to validate your state and ZIP; the ZIP area is used to estimate distance from the ZIP area. Public NPPES listings do not guarantee insurance acceptance, current licensure, or appointment availability.</p>
-      <div id="message" role="status" aria-live="polite"></div>
-      <div id="results"></div>
+        <div>
+          <label for="zip">ZIP code</label>
+          <input id="zip" name="zip" inputmode="numeric"
+            pattern="[0-9]{5}" maxlength="5" required>
+        </div>
+      </div>
+
+      <label for="maxDistance">Search radius</label>
+      <select id="maxDistance" name="maxDistance">
+        <option value="5">5 miles</option>
+        <option value="10" selected>10 miles</option>
+        <option value="15">15 miles</option>
+        <option value="25">25 miles</option>
+        <option value="50">50 miles</option>
+      </select>
+
+      <label for="insurerId">Insurance provider</label>
+      <select id="insurerId" name="insurerId">
+        <option value="">Any insurer</option>
+      </select>
+
+      <label for="planId">Insurance plan</label>
+      <select id="planId" name="planId" disabled>
+        <option value="">Select an insurer first</option>
+      </select>
+
+      <div id="advancedFilters"></div>
+
+      <div class="button-row">
+        <button type="submit">Search providers</button>
+
+        <button type="button" class="secondary" id="clearFilters">
+          Clear insurance filters
+        </button>
+
+        <button type="button" class="secondary" id="savePrefs">
+          Save insurance preferences
+        </button>
+      </div>
+
+      <small>Saving preferences requires an account.</small>
+    </form>
+  </aside>
+
+  <section class="search-results" aria-label="Provider results">
+    <div class="results-heading">
+      <div>
+        <h3>Search results</h3>
+        <p class="muted">Providers from public directory listings.</p>
+      </div>
+      <div id="sortContainer"></div>
     </div>
-  </main>
 
-  <footer>FindMySpecialist</footer>
-  <script src="/js/session.js"></script><script src="/js/providerSections.js"></script><script src="/js/specialists.js"></script>
+    <div id="message" role="status" aria-live="polite"></div>
+    <div id="results"></div>
+
+    <div class="disclaimer">
+      Distances are approximate straight-line distances from your ZIP area.
+      Public NPPES listings do not guarantee current licensure,
+      insurance acceptance or appointment availability.
+      Confirm information directly with the provider.
+    </div>
+  </section>
+
+</div>
+
+</main>
+<footer>
+
+    <strong>FindMySpecialist</strong>
+    <p>Helping you explore your healthcare options.</p>
+    <small>Educational tool. Not medical advice.
+    Insurance coverage and appointment availability require confirmation.</small>
+  
+</footer>
+<script src="/js/session.js"></script>
+<script src="/js/providerSections.js"></script>
+<script src="/js/specialists.js"></script>
 </body>
 </html>
