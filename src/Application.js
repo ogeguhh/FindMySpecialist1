@@ -1,4 +1,6 @@
 const express = require('express');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
 const cookieSession = require('cookie-session');
 const path = require('node:path');
 
@@ -28,7 +30,82 @@ class Application {
   configure(options = {}) {
     const app = this.app;
 
-    app.use(express.json());
+    const production =
+      process.env.NODE_ENV === 'production' ||
+      Boolean(process.env.VERCEL);
+
+    app.disable('x-powered-by');
+
+    app.use(helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'"],
+          imgSrc: ["'self'", "data:"],
+          connectSrc: ["'self'"],
+          fontSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+          upgradeInsecureRequests: production ? [] : null
+        }
+      },
+      strictTransportSecurity: production
+        ? { maxAge: 31536000, includeSubDomains: true }
+        : false,
+      referrerPolicy: {
+        policy: 'no-referrer'
+      }
+    }));
+
+    app.use((req, res, next) => {
+      res.setHeader(
+        'Permissions-Policy',
+        'camera=(), microphone=(), geolocation=()'
+      );
+
+      next();
+    });
+
+    app.use(express.json({ limit: '32kb' }));
+
+    // Reject cross-origin browser requests to application APIs.
+    app.use('/api', (req, res, next) => {
+      if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+        return next();
+      }
+
+      const fetchSite = req.get('Sec-Fetch-Site');
+
+      if (fetchSite === 'cross-site') {
+        return res.status(403).json({
+          message: 'Cross-origin request rejected.'
+        });
+      }
+
+      const origin = req.get('Origin');
+
+      if (origin) {
+        try {
+          const expectedOrigin =
+            `${req.protocol}://${req.get('host')}`;
+
+          if (new URL(origin).origin !== expectedOrigin) {
+            return res.status(403).json({
+              message: 'Cross-origin request rejected.'
+            });
+          }
+        } catch {
+          return res.status(403).json({
+            message: 'Invalid request origin.'
+          });
+        }
+      }
+
+      next();
+    });
 
     // Prevent caching of sensitive application responses.
     app.use('/api', (req, res, next) => {
@@ -48,7 +125,7 @@ class Application {
         'Production requires a strong SESSION_SECRET of at least 32 characters.'
       );
     }
-    app.set('trust proxy', 1);
+    app.set('trust proxy', production ? 1 : false);
     app.use(cookieSession({
       name: 'fms_session',
       keys: [process.env.SESSION_SECRET || 'development-only-change-this-secret'],
@@ -86,8 +163,43 @@ class Application {
     );
     const providers = new ProviderController(specialistService, insuranceCatalog);
 
-    app.post('/api/auth/register', auth.register);
-    app.post('/api/auth/login', auth.login);
+    const authLimiter = rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 20,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      skipSuccessfulRequests: true,
+      message: {
+        message: 'Too many authentication attempts. Try again later.'
+      }
+    });
+
+    const registrationLimiter = rateLimit({
+      windowMs: 60 * 60 * 1000,
+      limit: 10,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      message: {
+        message: 'Too many registration attempts. Try again later.'
+      }
+    });
+
+    const providerLimiter = rateLimit({
+      windowMs: 60 * 1000,
+      limit: 30,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      message: {
+        message: 'Too many provider requests. Please wait and try again.'
+      }
+    });
+
+    app.post(
+      '/api/auth/register',
+      registrationLimiter,
+      auth.register
+    );
+    app.post('/api/auth/login', authLimiter, auth.login);
     app.post('/api/auth/guest', auth.guest);
     app.get('/api/auth/me', auth.me);
     app.post('/api/auth/preferences', auth.save);
@@ -116,8 +228,8 @@ class Application {
     app.post('/api/match', match.match);
 
     app.get('/api/catalog', providers.catalog);
-    app.post('/api/providers/search', providers.search);
-    app.get('/api/providers/:id', providers.details);
+    app.post('/api/providers/search', providerLimiter, providers.search);
+    app.get('/api/providers/:id', providerLimiter, providers.details);
 
     app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
@@ -153,7 +265,21 @@ class Application {
     });
 
     app.use((err, req, res, next) => {
-      res.status(500).json({ message: 'Unexpected server error' });
+      if (err.type === 'entity.too.large') {
+        return res.status(413).json({
+          message: 'Request body is too large.'
+        });
+      }
+
+      if (err.type === 'entity.parse.failed') {
+        return res.status(400).json({
+          message: 'Invalid JSON request.'
+        });
+      }
+
+      res.status(500).json({
+        message: 'Unexpected server error'
+      });
     });
   }
 }
